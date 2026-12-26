@@ -128,6 +128,8 @@ src/
     features.ts            Whether plans are for sale, and what Free leaves out
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
+netlify/functions/daily.mts   Starts the daily job
+netlify.toml               Build settings
 scripts/                   check-setup and make-admin
 tests/                     Backend tests
 ```
@@ -209,7 +211,7 @@ To turn payments on:
 
 1. Open a Paystack account and finish their business checks.
 2. In the Paystack dashboard, set the webhook address to `https://your-site/api/paystack/webhook`, and generate a **webhook signing secret**.
-3. Add the Paystack values and `NEXT_PUBLIC_PAID_PLANS=1` in Vercel, then deploy again. Try it with test keys on a preview first.
+3. Add the Paystack values and `NEXT_PUBLIC_PAID_PLANS=1` in Netlify, then deploy again. Try it with test keys on a preview first.
 
 ## Personal data
 
@@ -229,7 +231,7 @@ Set `NEXT_PUBLIC_SENTRY_DSN` and build again. Errors in the browser, in pages, i
 
 ## The daily job
 
-`vercel.json` runs `/api/jobs/daily` at about 8am in Lagos. It reminds clients, warns businesses about quotations that are about to expire, renews plans and ends unpaid ones. Every step records what it did first, so running it twice does nothing twice. To run it by hand:
+`netlify/functions/daily.mts` calls `/api/jobs/daily` every ten minutes from 8:00 to 9:50 in Lagos. Each turn works for up to 20 seconds and the next one carries on. It reminds clients, warns businesses about quotations that are about to expire, renews plans and ends unpaid ones. Every step records what it did first, so running it twice does nothing twice. To run it by hand:
 
 ```bash
 curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/jobs/daily
@@ -246,17 +248,24 @@ NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://lo
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 ```
 
-## Deploy to Vercel
+## Deploy to Netlify
 
-1. In Atlas, create a database user, and allow access from anywhere (`0.0.0.0/0`), because Vercel's addresses change. Use a long random password.
-2. Import the repository in Vercel. Pick a region close to the database.
-3. Add the variables from `.env.example` **before the first build**, with the live address in `NEXT_PUBLIC_SITE_URL`. Use a different `MONGODB_URI` for Preview, so test builds never touch real data.
-4. Deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a variable, deploy again.
-5. Sign up with the address in `ADMIN_EMAIL` and confirm it. You are now the admin.
+`netlify.toml` holds the build settings, and Netlify adds its Next.js support by itself.
 
-**Vercel's free plan is for personal, non-commercial use.** The code runs on it, but taking payments is not allowed there, so move to a paid plan before you sell anything.
+1. **Database:** in Atlas, create a cluster in **AWS, N. Virginia (us-east-1)**. Netlify's free plan runs the site in Ohio, and a database far away makes every page slow. Create a database user with a long random password, and allow access from anywhere (`0.0.0.0/0`), because Netlify's addresses change.
+2. **Values:** fill in a copy of `.env.example`, with the live address in `NEXT_PUBLIC_SITE_URL`. Try it with `npm run check-setup`.
+3. **Project:** in Netlify, import the repository from GitHub and choose the `main` branch. Add the values **before the first deploy**. Pasting the whole file works.
+4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `SMTP_PASSWORD`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` and `SENTRY_AUTH_TOKEN`. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
+5. **Previews:** give Deploy Previews a different `MONGODB_URI`, so they never touch real data, or turn them off.
+6. **Check:** deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a value, deploy again.
+7. **Admin:** sign up with the address in `ADMIN_EMAIL` and confirm it.
+8. **Daily job:** under **Logs > Functions**, open `daily` and choose **Run now**. The log should say `Daily job: 200`.
 
-Elsewhere, put the site behind a proxy that **replaces** the `X-Forwarded-For` header. Attempt limits rely on it.
+**Watch the credits.** The free plan allows commercial use and gives 300 credits a month. Each live deploy takes 15, and visits take some too. When they run out, **the whole site goes offline** until the next month or an upgrade. So merge finished work into `main` in batches, and move to a paid plan before customers depend on the site.
+
+Limits the code already works within: 60 seconds for a request, 30 for a scheduled function, 6 MB for what is sent, and 20 MB for an answer.
+
+**On another host**, call `/api/jobs/daily` every morning with `Authorization: Bearer <CRON_SECRET>`, and repeat while it answers `"unfinished":true`. Put the site behind a proxy that **replaces** the `X-Forwarded-For` header, because attempt limits rely on it.
 
 ## Rendering rules
 

@@ -419,7 +419,8 @@ test("people can download everything stored about them, and nothing about others
   assert.equal(file.business.brand.businessName, "Export Ltd");
   assert.equal(file.quotations.length, 1);
   assert.ok(file.quotations[0].signatureEvidence.ip);
-  assert.equal(file.images[logo], PNG);
+  assert.ok(file.images.includes(logo));
+  assert.match((await fetch(site.url + logo)).headers.get("cache-control"), /^private/);
   const text = JSON.stringify(file);
   for (const secret of [other.id, "Other's secret", "export-other", "password", "businessId"]) assert.ok(!text.includes(secret), secret);
   is(401, await browser()("GET", "/account/export"));

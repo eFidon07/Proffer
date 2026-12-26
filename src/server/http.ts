@@ -12,7 +12,7 @@ export class HttpError extends Error {
   }
 }
 
-/** Vercel refuses bodies over 4.5 MB. Stopping just below that gives a message people can act on. */
+/** Netlify refuses bodies over 6 MB, or about 4.5 MB once encoded. Stopping below that gives a message people can act on. */
 const MAX_BODY = 4_000_000;
 
 export async function readBody<T>(req: Request, schema: ZodType<T>): Promise<T> {
@@ -59,8 +59,14 @@ export function route<C>(handler: (req: Request, ctx: C) => Promise<unknown>, { 
   };
 }
 
-/** The visitor's address. The hosting platform must set this header itself, as Vercel does. */
-export const clientIp = (req: Request) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
+/**
+ * The visitor's address. Netlify gives it separately, because visitors can write anything into the header.
+ * Elsewhere, the proxy in front of the site must replace the header.
+ */
+export function clientIp(req: Request) {
+  const { Netlify } = globalThis as { Netlify?: { context?: { ip?: string } | null } };
+  return Netlify?.context?.ip || (req.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "");
+}
 
 /** Counts an action and refuses it past `max` in each `seconds` window. */
 export async function limit(key: string, max: number, seconds: number, message = "Too many attempts. Wait a while, then try again.") {

@@ -6,12 +6,12 @@ import { HttpError } from "./http";
 import { dailyReminders } from "./reminders";
 import { report } from "./report";
 
-/** Stops before Vercel's limit of 300 seconds. What is left waits for the next run. */
-const TIME = 240_000;
+/** Netlify allows 60 seconds. This leaves room for one slow answer from Paystack, and the next turn does the rest. */
+const TIME = 20_000;
 
 const same = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
-/** Runs once a day. Every step records what it did first, so running it again does nothing twice. */
+/** Runs in short turns every morning. See netlify/functions/daily.mts. Every step records what it did first, so running it again does nothing twice. */
 export async function runDaily(req: Request) {
   const secret = env.cronSecret();
   if (!secret || !same(req.headers.get("authorization") ?? "", `Bearer ${secret}`)) throw new HttpError(401, "Not allowed.");
@@ -36,6 +36,7 @@ export async function runDaily(req: Request) {
   }
   await dailyBilling(each);
   await dailyReminders(each);
-  if (unfinished) report("The daily job ran out of time. The rest waits until tomorrow.");
+  // The last turn starts at 8:50 UTC.
+  if (unfinished && new Date().getUTCHours() === 8 && new Date().getUTCMinutes() >= 50) report("The daily job ran out of time. The rest waits until tomorrow.");
   return { looked, errors, unfinished };
 }

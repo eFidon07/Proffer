@@ -1,5 +1,4 @@
 import "server-only";
-import { attachDatabasePool } from "@vercel/functions";
 import { MongoClient, type Binary, type ObjectId } from "mongodb";
 import { plans } from "@/lib/content/plans";
 import { seedTemplates } from "@/lib/content/templates";
@@ -120,8 +119,9 @@ export interface AuthUser {
 }
 
 function connect() {
-  const client = new MongoClient(env.mongoUri(), { appName: "proffer", ignoreUndefined: true, maxIdleTimeMS: 5000 });
-  attachDatabasePool(client);
+  // Each serverless copy of the site has its own connections, and a free Atlas cluster allows 500 in all.
+  // A copy is paused between requests, so connections that sat unused are replaced rather than trusted.
+  const client = new MongoClient(env.mongoUri(), { appName: "proffer", ignoreUndefined: true, maxPoolSize: 5, maxIdleTimeMS: 5000 });
   // The driver would otherwise use a database called "test" when the address does not name one.
   const db = client.db(client.options.dbName === "test" ? "proffer" : undefined);
   return {

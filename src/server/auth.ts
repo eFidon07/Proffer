@@ -7,6 +7,7 @@ import { ObjectId } from "mongodb";
 import { site } from "@/lib/site";
 import { connection } from "./db";
 import { env, siteOrigins, siteUrl } from "./env";
+import { clientIp } from "./http";
 import { sendMailLater } from "./mail";
 
 function create() {
@@ -115,7 +116,10 @@ const messages: Record<string, string> = {
  * 410 when an emailed link no longer works, and 422 with a message for anything the person can correct.
  */
 export async function handleAuth(req: Request): Promise<Response> {
-  const res = await getAuth().handler(req);
+  // Better Auth counts attempts by this header, so it must hold the address we trust.
+  const headers = new Headers(req.headers);
+  headers.set("x-forwarded-for", clientIp(req));
+  const res = await getAuth().handler(new Request(req, { headers }));
   if (res.status < 400) return res;
   const body = (await res.clone().json().catch(() => null)) as { code?: string; message?: string } | null;
   const code = body?.code ?? "";

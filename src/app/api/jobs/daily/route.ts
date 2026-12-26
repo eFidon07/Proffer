@@ -1,5 +1,5 @@
 import { runDaily } from "@/server/daily";
 import { route } from "@/server/http";
 
-/** Vercel calls this once a day. See vercel.json. */
+/** Called every morning by netlify/functions/daily.mts. */
 export const GET = route(runDaily);

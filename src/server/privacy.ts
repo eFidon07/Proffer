@@ -58,15 +58,8 @@ async function* write(id: string): AsyncGenerator<string> {
     yield* list("templates", d.templates.find(mine, { projection: { businessId: 0 } }), withId);
     yield* list("quotations", d.quotes.find(mine), (q) => ({ ...toQuote(q), signatureEvidence: q.evidence }));
   }
-  yield `,\n"images":{`;
-  let first = true;
-  for (const image of images) {
-    const file = await d.files.findOne({ _id: image });
-    if (!file) continue;
-    yield `${first ? "" : ","}\n"/api/files/${image}":"data:${file.type};base64,${Buffer.from(file.data.buffer).toString("base64")}"`;
-    first = false;
-  }
-  yield "}\n}\n";
+  // Netlify cuts answers off at 20 MB, so the browser collects the images one by one.
+  yield `,\n"images":${json([...images].map((x) => `/api/files/${x}`))}\n}\n`;
 }
 
 async function download(id: string) {

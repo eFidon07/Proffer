@@ -24,6 +24,14 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (text ? (JSON.parse(text) ?? undefined) : undefined) as T;
 }
 
+const asDataUrl = (file: Blob) =>
+  new Promise<string>((done, fail) => {
+    const reader = new FileReader();
+    reader.onload = () => done(reader.result as string);
+    reader.onerror = () => fail(reader.error);
+    reader.readAsDataURL(file);
+  });
+
 const id = encodeURIComponent;
 const send = <T>(method: string, path: string, body?: unknown) =>
   request<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -50,7 +58,23 @@ export const httpApi: Api = {
   startCheckout: (plan) => send("POST", "/billing/checkout", { plan }),
   changePlan: (plan) => send("POST", "/billing/plan", { plan }),
   confirmPayment: (reference) => send("POST", "/billing/confirm", { reference }),
-  exportData: async (userId) => (await call(userId ? `/admin/users/${id(userId)}/export` : "/account/export")).blob(),
+  async exportData(userId) {
+    const text = await (await call(userId ? `/admin/users/${id(userId)}/export` : "/account/export")).text();
+    let data: { images: string[] };
+    try {
+      data = JSON.parse(text);
+    } catch {
+      throw new Error("The file arrived incomplete. Try again, or contact support.");
+    }
+    // Images are put inside the file, because their addresses stop working when the account is deleted.
+    const images: Record<string, string> = {};
+    for (const url of data.images) {
+      const res = await fetch(url);
+      if (res.ok) images[url] = await asDataUrl(await res.blob());
+      else if (res.status !== 404) throw new Error("Some images could not be added. Try again.");
+    }
+    return new Blob([JSON.stringify({ ...data, images }, null, 2)], { type: "application/json" });
+  },
   async publicQuote(quoteId) {
     try {
       return await request(`/public/quotes/${id(quoteId)}`);

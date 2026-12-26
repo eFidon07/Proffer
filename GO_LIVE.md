@@ -14,10 +14,12 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 
 ### Set up the services
 
-- [x] **[Business]** Choose the hosting (Vercel), the database (MongoDB) and how sign-in works (built here, with Better Auth).
-- [ ] **[Business]** Create the MongoDB Atlas cluster, in a region close to your users. The README has the steps.
+- [x] **[Business]** Choose the hosting (Netlify), the database (MongoDB) and how sign-in works (built here, with Better Auth).
+- [ ] **[Business]** Create the MongoDB Atlas cluster, in AWS N. Virginia, close to where Netlify runs the site. The README has the steps.
 - [ ] **[Business]** Choose an email service that offers SMTP, and verify your domain (SPF, DKIM and DMARC) so quotations do not land in spam.
-- [ ] **[Backend]** Add every value in `.env.example` to Vercel **before building**. Do not set `DEMO_BUILD` for the live site. Use a separate database for preview builds.
+- [ ] **[Backend]** Add every value in `.env.example` to Netlify **before the first deploy**, and mark only the real secrets as secret. Do not set `DEMO_BUILD` for the live site. Use a separate database for Deploy Previews, or turn them off.
+- [x] **[Backend]** Prepare the app for Netlify: build settings, the daily job, visitor addresses, and its time and size limits.
+- [ ] **[Backend]** After the first deploy, run the `daily` function once by hand and check that its log says `200`.
 - [x] **[Backend]** Make everything start from environment variables alone, with `npm run check-setup` and `/api/health` to show what is missing.
 - [ ] **[Backend]** Open `/api/health` on the live site, then sign up with the address in `ADMIN_EMAIL` and confirm it to become the first admin.
 - [x] **[Backend]** Create default records when someone signs up, and load the starter templates, plans and platform settings on first use.
@@ -62,7 +64,7 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 ### Things the UI says it does
 
 - [x] **[UI + Backend]** Email a quotation. People must confirm their own address first, and a business can send 100 a day.
-- [x] **[UI + Backend]** "Send reminder", and the automatic reminders in Settings. They need `CRON_SECRET` in Vercel.
+- [x] **[UI + Backend]** "Send reminder", and the automatic reminders in Settings. They need `CRON_SECRET` in Netlify.
 - [x] **[Backend]** Email the client when the business replies to a question.
 - [x] **[Backend]** Team and user invitations.
 - [x] **[Backend]** Suspending a user blocks sign-in and their client links. Removing a reported quotation disables its link.
@@ -74,7 +76,7 @@ Hide the button for anything that is not ready, rather than let it pretend.
 You can launch with the Free plan only and do this later. Nothing is sold until `NEXT_PUBLIC_PAID_PLANS=1`. The README has the steps.
 
 - [ ] **[Business]** Open a Paystack account and finish their business checks. They can take a while, so start early.
-- [ ] **[Business]** Move to a paid Vercel plan **before** you charge anyone. Their free plan is only for personal, non-commercial use, and they count taking payments as commercial.
+- [ ] **[Business]** Watch the credits on Netlify's free plan. The site goes offline when they run out, so move to a paid plan before customers depend on it.
 - [ ] **[Backend]** Add the Paystack keys and the webhook address, then test with **test keys** on a preview: card, bank transfer, a declined card, a renewal and a refund. So far this ran only against a pretend Paystack.
 - [x] **[UI + Backend]** Pay for a plan on Paystack's page.
 - [x] **[Backend]** Change plans only after Paystack confirms the payment.
@@ -111,7 +113,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 ### Product
 
 - [x] **[Backend]** Store logos, images and drawn signatures apart from the records. They are in the database.
-- [ ] **[Backend]** Move them to file storage such as Vercel Blob when they outgrow the database, and delete old logos after they are replaced (`src/server/files.ts`).
+- [ ] **[Backend]** Move them to file storage such as Netlify Blobs when they outgrow the database, and delete old logos after they are replaced (`src/server/files.ts`).
 - [x] **[Backend]** Apply closed sign-ups, email confirmation and maintenance mode.
 - [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
 - [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.

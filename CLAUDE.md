@@ -2,7 +2,7 @@
 
 # Proffer
 
-Quotation builder: user app, client signing page and admin console. The UI and the backend (Next.js routes, MongoDB, Better Auth, hosted on Vercel) are both in this project. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
+Quotation builder: user app, client signing page and admin console. The UI and the backend (Next.js routes, MongoDB, Better Auth, hosted on Netlify) are both in this project. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
 
 ## Commands
 
@@ -23,7 +23,8 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Read `params` and `searchParams` inside `<Suspense>`. Keep `DataGate` in pages, not layouts.
 - Hide UI whose server side does not exist. What depends on selling plans goes behind `features.paidPlans` or `isBasic()` in `src/lib/features.ts`.
 - Paid time is given only by `settle()` in `src/server/billing.ts`, after asking Paystack.
-- Daily work goes in `src/server/daily.ts`. Record that something was done before doing it, so a second run cannot repeat it.
+- Daily work goes in `src/server/daily.ts`. It runs in many 20-second turns each morning, so record that something was done before doing it.
+- Netlify stops requests after 60 seconds and answers over 20 MB. Get the visitor's address only from `clientIp()`.
 - Bump `quote.revision` whenever something the client can see changes.
 - Server problems go through `report()` in `src/server/report.ts`. Never send personal data to the error tracker.
 - When you store something new about people, add it to export and delete in `src/server/privacy.ts` and to `src/app/privacy/page.tsx`.
@@ -32,5 +33,5 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 
 ## Next up
 
-1. Connect the live services: Atlas, an SMTP service, Vercel, Sentry and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
+1. Connect the live services: Atlas, an SMTP service, Netlify, Sentry and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
 2. Then the rest of Part 1: fill in and legally check the Terms and Privacy Policy, and test database backups.

@@ -7,7 +7,7 @@ import { site } from "@/lib/site";
 export const metadata: Metadata = { title: "Privacy", description: `What ${site.name} stores about people, why, and how to have it removed.` };
 
 const companies: [string, string, string][] = [
-  ["Vercel", "Runs the site", "Everything passes through it, including IP addresses"],
+  ["Netlify", "Runs the site", "Everything passes through it, including IP addresses"],
   ["MongoDB Atlas", "Stores the data", "Everything we store"],
   [legal.emailProvider, "Sends our emails", "Email addresses, names and the messages"],
 ];

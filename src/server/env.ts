@@ -28,17 +28,14 @@ export const env = {
   cronSecret: () => process.env.CRON_SECRET,
 };
 
-/** Where links in emails lead. Vercel preview builds link to themselves, not to the live site. */
+/** Where links in emails lead. Netlify previews link to themselves, not to the live site. See next.config.ts. */
 export function siteUrl() {
-  const preview = process.env.VERCEL_ENV === "preview" && (process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL);
-  return preview ? `https://${preview}` : new URL(required("NEXT_PUBLIC_SITE_URL")).origin;
+  const preview = process.env.DEPLOY_CONTEXT && process.env.DEPLOY_CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL;
+  return new URL(preview || required("NEXT_PUBLIC_SITE_URL")).origin;
 }
 
 /** Every address this deployment answers on. */
-export const siteOrigins = () => [
-  siteUrl(),
-  ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((host) => `https://${host}`),
-];
+export const siteOrigins = () => [siteUrl(), process.env.DEPLOY_PRIME_URL, process.env.DEPLOY_URL].filter((x): x is string => !!x);
 
 /** The names of settings that are still empty. Used by /api/health. */
 export function missingSettings() {

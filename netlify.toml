@@ -1,0 +1,8 @@
+# How Netlify builds the site. It adds its own Next.js support during the build.
+# Settings such as MONGODB_URI belong in Netlify, never in this file.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"

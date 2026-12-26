@@ -8,7 +8,8 @@ export const GET = route(async (_req, { params }: RouteContext<"/api/files/[id]"
   return new Response(new Uint8Array(file.data.buffer), {
     headers: {
       "Content-Type": file.type,
-      "Cache-Control": "public, max-age=31536000, immutable",
+      // Kept by the browser only. A shared cache would go on serving an image after it was deleted.
+      "Cache-Control": "private, max-age=31536000, immutable",
       "Content-Security-Policy": "default-src 'none'",
       "X-Content-Type-Options": "nosniff",
     },

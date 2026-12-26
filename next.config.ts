@@ -3,6 +3,10 @@ import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
 const nextConfig: NextConfig = {
+  // Netlify says which deploy this is only while building, so it is written into the server code here.
+  env: process.env.NETLIFY
+    ? { DEPLOY_CONTEXT: process.env.CONTEXT, DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL, DEPLOY_URL: process.env.DEPLOY_URL }
+    : {},
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

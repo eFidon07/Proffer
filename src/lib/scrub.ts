@@ -1,7 +1,7 @@
 /** Settings shared by the browser and the server. Error reports leave for another company, so they carry no personal data. */
 export const errorTracking = {
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.VERCEL_ENV ?? process.env.NODE_ENV,
+  environment: process.env.DEPLOY_CONTEXT ?? process.env.NODE_ENV,
   // Sentry collects all of these unless told not to.
   dataCollection: {
     userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false,
