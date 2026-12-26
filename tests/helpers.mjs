@@ -30,9 +30,9 @@ const smtp = new SMTPServer({
   },
 });
 
-// Values in .env.local must not send test images to a real account.
+// Values in .env.local must not send test images or emails to a real account.
 const noStores = Object.fromEntries(
-  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].map((k) => [k, ""]),
+  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET", "RESEND_API_KEY", "RESEND_API_URL"].map((k) => [k, ""]),
 );
 
 /** Erases the database called `name`, then starts the site. */

@@ -224,7 +224,9 @@ function withoutLast(b: Business, amount: number) {
 
 export async function refundPayment(id: string): Promise<void> {
   const d = await getDb();
-  const p = await d.payments.findOneAndUpdate({ _id: id, status: "paid" }, { $set: { status: "refunding" } });
+  const p = await d.payments.findOneAndUpdate({ _id: id, status: "paid", disputed: { $ne: true } }, { $set: { status: "refunding" } });
+  if (!p && (await d.payments.findOne({ _id: id, disputed: true })))
+    throw new HttpError(409, "The customer has disputed this payment. Answer the dispute on your Paystack dashboard, or the money could go back twice.");
   if (!p) throw new HttpError(409, "Only a completed payment can be refunded. Reload the page.");
   let status: string;
   try {
@@ -245,7 +247,7 @@ export async function refundPayment(id: string): Promise<void> {
 
 async function finishRefund(id: string) {
   const d = await getDb();
-  const p = await d.payments.findOneAndUpdate({ _id: id, status: { $in: ["paid", "refunding"] } }, { $set: { status: "refunded" } });
+  const p = await d.payments.findOneAndUpdate({ _id: id, status: { $in: ["paid", "refunding"] } }, { $set: { status: "refunded" }, $unset: { disputed: "" } });
   if (!p) return;
   const b = await d.businesses.findOne({ _id: p.businessId, "billing.reference": id });
   if (b) {
@@ -258,13 +260,50 @@ async function finishRefund(id: string) {
   await tellOwner(d, p.businessId, `Your payment of ${formatMoney(p.amount)} was refunded`);
 }
 
+/* ---------- Disputes ---------- */
+
+/** What Paystack sends when a customer asks their bank for the money back. */
+interface Dispute {
+  id?: unknown;
+  /** "merchant-accepted" returns the money, "declined" keeps it. */
+  resolution?: unknown;
+  refund_amount?: unknown;
+  transaction?: { reference?: unknown };
+}
+
+/** Disputes are answered on Paystack's dashboard. This stops further charges, tells the admins, and records how it ended. */
+async function handleDispute(event: string, data: Dispute) {
+  const reference = data.transaction?.reference;
+  if (typeof reference !== "string" || data.id == null) return;
+  const d = await getDb();
+  const disputeId = String(data.id);
+  if (event !== "charge.dispute.resolve") {
+    // Paystack repeats this every few hours, and a late copy can arrive after the end. Only the first one counts.
+    const p = await d.payments.findOneAndUpdate({ _id: reference, status: { $in: ["paid", "refunding"] }, disputeId: { $ne: disputeId } }, { $set: { disputeId, disputed: true } });
+    if (!p) return;
+    await d.businesses.updateOne({ _id: p.businessId, "billing.card": { $ne: null } }, { $set: { "billing.card": null } });
+    return tellAdmins(d, `${p.userName} disputed a payment of ${formatMoney(p.amount)}`, `They asked their bank to return payment ${reference}. Open Disputes on your Paystack dashboard and answer before the deadline shown there. If you do not, you can lose the money. Do not refund it as well. Their card will not be charged again.`);
+  }
+  const p = await d.payments.findOneAndUpdate({ _id: reference }, { $set: { disputeId }, $unset: { disputed: "" } });
+  if (!p || (p.disputeId === disputeId && !p.disputed)) return;
+  const returned = data.refund_amount == null ? kobo(p.amount) : Number(data.refund_amount);
+  if (data.resolution === "merchant-accepted" && returned >= kobo(p.amount)) {
+    await finishRefund(reference);
+    return tellAdmins(d, `The dispute about ${reference} ended: the money goes back`, `${formatMoney(p.amount)} goes back to ${p.userName}. The payment is marked as refunded, and the time it bought has ended.`);
+  }
+  if (data.resolution === "declined")
+    return tellAdmins(d, `The dispute about ${reference} ended: you keep the money`, `${p.userName} keeps their plan until the time they paid for ends. They must pay for the next month themselves, because their card was removed.`);
+  return tellAdmins(d, `The dispute about ${reference} has ended`, `Paystack did not say clearly who keeps the ${formatMoney(p.amount)}, or only part of it goes back. Check it on your Paystack dashboard. If all of it went back, move ${p.userName} to Free.`);
+}
+
 /* ---------- Webhook ---------- */
 
 export async function handleWebhook(req: Request) {
   const body = await req.text();
   if (!isFromPaystack(req.headers.get("paystack-signature"), body)) throw new HttpError(401, "The signature is not valid.");
-  const { event, data } = JSON.parse(body) as { event?: string; data?: { reference?: unknown; transaction_reference?: unknown; amount?: unknown } };
+  const { event, data } = JSON.parse(body) as { event?: string; data?: Dispute & { reference?: unknown; transaction_reference?: unknown; amount?: unknown } };
   if (event === "charge.success" && typeof data?.reference === "string") await settle(data.reference);
+  if (event?.startsWith("charge.dispute.") && data) return handleDispute(event, data);
   if (!event?.startsWith("refund.") || typeof data?.transaction_reference !== "string") return;
   const id = data.transaction_reference;
   const d = await getDb();

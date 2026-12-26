@@ -2,10 +2,16 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
+/** The site's own address. Netlify knows it, so it is needed only elsewhere. A localhost address copied from a computer is ignored there. */
+function siteAddress() {
+  const given = process.env.NEXT_PUBLIC_SITE_URL ?? "";
+  return process.env.NETLIFY && (!given || /^https?:\/\/localhost\b/.test(given)) ? process.env.URL : given;
+}
+
 const nextConfig: NextConfig = {
   // Netlify says which deploy this is only while building, so it is written into the server code here.
   env: process.env.NETLIFY
-    ? { DEPLOY_CONTEXT: process.env.CONTEXT, DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL, DEPLOY_URL: process.env.DEPLOY_URL }
+    ? { DEPLOY_CONTEXT: process.env.CONTEXT, DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL, DEPLOY_URL: process.env.DEPLOY_URL, NEXT_PUBLIC_SITE_URL: siteAddress() }
     : {},
   cacheComponents: true,
   partialPrefetching: true,

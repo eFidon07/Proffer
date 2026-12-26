@@ -443,6 +443,46 @@ test("client reminders and expiry warnings", async () => {
   assert.equal(mailCount("due@c.example"), 0);
 });
 
+test("a disputed payment is never refunded twice or charged again, and ends as Paystack says", async () => {
+  const call = await signUp("dispute@b.example");
+  const admin = browser();
+  ok(await admin("POST", "/admin/sign-in", { email: "chief@b.example", password: "correct horse" }));
+  const event = (name, reference, id, more = {}) => hook(`charge.dispute.${name}`, { id, transaction: { reference }, ...more });
+  const stored = (reference) => site.db.collection("payments").findOne({ _id: reference });
+
+  // Won: the plan stays.
+  const first = await buy(call, "pro");
+  assert.ok((await app(call)).billing.card);
+  const before = mailCount("chief@b.example");
+  assert.equal(await event("create", first, 11), 200);
+  assert.equal(await event("remind", first, 11), 200);
+  await mailTo("chief@b.example", "asked their bank to return");
+  assert.equal(mailCount("chief@b.example"), before);
+  assert.equal((await app(call)).billing.card, null);
+  const shown = ok(await admin("GET", "/data?scope=admin")).payments.find((x) => x.id === first);
+  assert.equal(shown.disputed, true);
+  assert.match(is(409, await admin("PUT", `/data/payments/${first}`, { ...shown, status: "refunding" })).message, /disputed/);
+  assert.equal(await event("resolve", first, 11, { resolution: "declined" }), 200);
+  await mailTo("chief@b.example", "keeps their plan until");
+  assert.equal(await event("remind", first, 11), 200); // late
+  assert.equal((await stored(first)).disputed, undefined);
+  assert.equal((await app(call)).settings.plan, "pro");
+
+  // An unclear ending changes nothing and asks a person to look.
+  assert.equal(await event("create", first, 12), 200);
+  assert.equal(await event("resolve", first, 12, { resolution: "merchant-accepted", refund_amount: 100 }), 200);
+  await mailTo("chief@b.example", "has ended");
+  assert.equal((await stored(first)).status, "paid");
+
+  // Lost: the money goes back, and the time it bought ends.
+  assert.equal(await event("create", first, 13), 200);
+  assert.equal(await event("resolve", first, 13, { resolution: "merchant-accepted", refund_amount: 950_000 }), 200);
+  assert.equal(await event("resolve", first, 13, { resolution: "merchant-accepted", refund_amount: 950_000 }), 200);
+  assert.equal((await stored(first)).status, "refunded");
+  assert.equal((await app(call)).settings.plan, "free");
+  assert.equal(await event("create", "PF-unknown", 14), 200);
+});
+
 test("nothing failed on the server along the way", () => {
   assert.ok(!/Error|⨯/.test(site.log), site.log);
 });

@@ -26,6 +26,7 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Daily work goes in `src/server/daily.ts`. It runs in many 20-second turns each morning, so record that something was done before doing it.
 - Netlify stops requests after 60 seconds and answers over 20 MB. Get the visitor's address only from `clientIp()`.
 - Images go through `src/server/files.ts` and `src/server/storage.ts` only. R2 is used first, then Cloudinary, then the database. Records hold `/api/files/<hash>`, never a service's own address.
+- When a record that holds images changes, call `releaseImages(before, after)`. When it is deleted, call `removeUnusedImages()`.
 - Bump `quote.revision` whenever something the client can see changes.
 - Server problems go through `report()` in `src/server/report.ts`. Never send personal data to the error tracker.
 - When you store something new about people, add it to export and delete in `src/server/privacy.ts` and to `src/app/privacy/page.tsx`.
@@ -34,5 +35,5 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 
 ## Next up
 
-1. Connect the live services: Atlas, an SMTP service, Netlify, Sentry and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
-2. Then the rest of Part 1: fill in and legally check the Terms and Privacy Policy, and test database backups.
+1. Connect the live services: Atlas, Resend, Netlify, Sentry and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
+2. Then the rest of Part 1: fill in and legally check the Terms and Privacy Policy, and test a backup of the live database.

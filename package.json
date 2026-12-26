@@ -13,6 +13,8 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --env-file-if-exists=.env.local --test tests/*.test.mjs",
     "check-setup": "node --env-file-if-exists=.env.local scripts/check-setup.mjs",
+    "backup": "node --env-file-if-exists=.env.local scripts/backup.mjs backup",
+    "restore": "node --env-file-if-exists=.env.local scripts/backup.mjs restore",
     "make-admin": "node --env-file-if-exists=.env.local scripts/make-admin.mjs"
   },
   "dependencies": {

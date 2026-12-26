@@ -390,7 +390,7 @@ test("the health page names what is missing, but no values", async () => {
   const res = await browser()("GET", "/health");
   // These tests sell plans without Paystack keys, so those two are missing.
   assert.equal(res.status, 503);
-  assert.deepEqual(res.body, { ok: false, database: true, images: { store: "database", toMove: 0 }, missing: ["PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET"] });
+  assert.deepEqual(res.body, { ok: false, database: true, email: { service: "smtp", testing: false }, images: { store: "database", toMove: 0 }, missing: ["PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET"] });
 });
 
 test("the person in ADMIN_EMAIL becomes an admin once the address is confirmed", async () => {

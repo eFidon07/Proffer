@@ -42,6 +42,9 @@ export async function storeImages<T>(value: T): Promise<T> {
   return result;
 }
 
+/** Long enough for someone to undo a change and want the old picture back. */
+const later = () => new Date(Date.now() + 7 * 86_400_000);
+
 /** Puts an image in the store that is in use, and returns what to write down about it. */
 async function place(id: string, type: string, data: Uint8Array): Promise<Pick<StoredFile, "store" | "key" | "data">> {
   const store = currentStore();
@@ -54,7 +57,9 @@ async function place(id: string, type: string, data: Uint8Array): Promise<Pick<S
 
 async function add(id: string, type: string, data: Buffer) {
   const { files } = await getDb();
-  if (await files.findOneAndUpdate({ _id: id }, { $unset: { check: "" } }, { projection: { _id: 1 } })) return;
+  // Checked later, in case the record it came with is never saved.
+  const check = later();
+  if (await files.findOneAndUpdate({ _id: id }, { $set: { check } }, { projection: { _id: 1 } })) return;
   let placed;
   try {
     placed = await place(id, type, data);
@@ -62,7 +67,7 @@ async function add(id: string, type: string, data: Buffer) {
     report("An image could not be stored.", e);
     throw new HttpError(503, "The image could not be saved. Try again in a moment.");
   }
-  await files.updateOne({ _id: id }, { $setOnInsert: { type, createdAt: new Date(), ...placed } }, { upsert: true });
+  await files.updateOne({ _id: id }, { $setOnInsert: { type, createdAt: new Date(), check, ...placed } }, { upsert: true });
 }
 
 async function read(file: StoredFile): Promise<Uint8Array | null> {
@@ -113,10 +118,17 @@ async function removeIfUnused(file: StoredFile) {
 export async function removeUnusedImages(ids: string[]) {
   if (!ids.length) return;
   const { files } = await getDb();
-  await files.updateMany({ _id: { $in: ids } }, { $set: { check: true } });
+  await files.updateMany({ _id: { $in: ids } }, { $set: { check: new Date() } });
   const waiting = await files.find({ _id: { $in: ids } }, { projection: { data: 0 } }).toArray();
   for (let i = 0; i < waiting.length; i += 10)
     await Promise.all(waiting.slice(i, i + 10).map((f) => removeIfUnused(f).catch((e: unknown) => report("An image could not be deleted.", e))));
+}
+
+/** Call this after changing something that held images. Those it no longer has are deleted a week later, unless something uses them by then. */
+export async function releaseImages(before: unknown, after: unknown) {
+  const kept = new Set(imagesIn(after));
+  const gone = imagesIn(before).filter((id) => !kept.has(id));
+  if (gone.length) await (await getDb()).files.updateMany({ _id: { $in: gone } }, { $set: { check: later() } });
 }
 
 /* ---------- Moving to another store ---------- */
@@ -139,10 +151,10 @@ async function move(file: StoredFile) {
   await removeCopy(matchedCount ? file : { ...file, ...placed });
 }
 
-/** Finishes deletions that failed, and moves images after the store was changed. */
+/** Deletes images that were replaced or never used, finishes deletions that failed, and moves images after the store was changed. */
 export async function dailyFiles(each: Each) {
   const { files } = await getDb();
-  await each("images deleted", files.find({ check: true }, { projection: { data: 0 } }), removeIfUnused);
+  await each("images checked", files.find({ check: { $lte: new Date() } }, { projection: { data: 0 } }), removeIfUnused);
   const lost = (["r2", "cloudinary"] as const).filter((name) => name !== currentStore() && !storeNamed(name));
   for (const store of lost)
     if (await files.findOne({ store }, { projection: { _id: 1 } })) report(`Images are still in ${store}, but the values for it are not set. Put them back until /api/health says that nothing is left to move.`);

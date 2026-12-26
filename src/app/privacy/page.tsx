@@ -64,7 +64,7 @@ export default function PrivacyPage() {
           <li><strong>Copy or delete:</strong> do it yourself under <Link href="/settings">Settings, Profile, Your data</Link>. If you own a business, deleting your account deletes its quotations and clients as well.</li>
           <li><strong>Anything else:</strong> write to <Contact /> from the address on your account. We answer within 30 days.</li>
         </ul>
-        <p>Deleted data can remain in backups until they are overwritten, within [number of days your backups are kept]. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission at <a href="https://ndpc.gov.ng">ndpc.gov.ng</a>.</p>
+        <p>Pictures you replace are deleted about a week later. Deleted data can remain in backups until they are overwritten, within [number of days your backups are kept]. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission at <a href="https://ndpc.gov.ng">ndpc.gov.ng</a>.</p>
       </Part>
       <Part title="Children">
         <p>{site.name} is for businesses. Accounts are for people aged 18 and over.</p>

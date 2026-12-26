@@ -9,7 +9,7 @@ import type { Activity, ActivityKind, Brand, Quote } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { getDb, withId, type Business, type StoredQuote } from "./db";
 import { siteUrl } from "./env";
-import { imagesIn, removeUnusedImages, storeImages } from "./files";
+import { imagesIn, releaseImages, removeUnusedImages, storeImages } from "./files";
 import { clientIp, HttpError, isDuplicate, limit } from "./http";
 import { sendMail, sendMailLater } from "./mail";
 import * as schemas from "./schemas";
@@ -116,8 +116,10 @@ export async function saveQuote(s: Session, raw: schemas.QuoteInput): Promise<Qu
   if (!(await quotes.findOne({ _id: input.id }, { projection: { _id: 1 } }))) return toQuote(await create(s, input));
 
   let replies: string[] = [];
+  let before: StoredQuote | undefined;
   const wanted = schemas.asEditable(input);
   const saved = await change(input.id, s.business._id, (q) => {
+    before = q;
     let next = { ...q };
     const edited = !isDeepStrictEqual(wanted, schemas.asEditable(q));
     const rebranded = q.status !== "draft" && !!input.brand && !isDeepStrictEqual(input.brand, q.brand);
@@ -156,6 +158,7 @@ export async function saveQuote(s: Session, raw: schemas.QuoteInput): Promise<Qu
     throw isDuplicate(e) ? numberTaken(input.number) : e;
   });
 
+  await releaseImages(before, saved);
   if (replies.length && schemas.sendInput.shape.to.safeParse(saved.client.email).success && canEmail(s))
     sendMailLater({ ...fromBusiness(s, saved), to: saved.client.email, subject: `Reply about quotation ${saved.number}`, text: replies.join("\n\n") });
   return toQuote(saved);

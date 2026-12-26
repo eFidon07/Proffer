@@ -43,10 +43,10 @@ export function BillingView() {
                   <Td className="tabular whitespace-nowrap">{p.id}<div className="text-[13px] text-muted">{formatDate(p.at)}</div></Td>
                   <Td>{p.userName}<div className="text-[13px] text-muted">{planNames[p.plan]}</div></Td>
                   <Td className="hidden md:table-cell">{p.method}</Td>
-                  <Td><Badge tone={state[p.status].tone}>{state[p.status].label}</Badge></Td>
+                  <Td>{p.disputed ? <Badge tone="bad">Disputed</Badge> : <Badge tone={state[p.status].tone}>{state[p.status].label}</Badge>}</Td>
                   <Td className="tabular text-right font-medium">{formatMoney(p.amount)}</Td>
                   <Td className="w-24 text-right">
-                    {p.status === "paid" && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back the way it was paid. If this was their newest payment, the time it bought ends when the refund is complete. This cannot be undone.", action: "Refund payment", danger: true, run: () => void refund(p) })}>Refund</Button>}
+                    {p.status === "paid" && !p.disputed && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back the way it was paid. If this was their newest payment, the time it bought ends when the refund is complete. This cannot be undone.", action: "Refund payment", danger: true, run: () => void refund(p) })}>Refund</Button>}
                   </Td>
                 </tr>
               ))}

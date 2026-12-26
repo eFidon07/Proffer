@@ -21,7 +21,8 @@ const need = (ok, message) => {
   if (!ok) throw new Error(message);
 };
 
-await check("Site", ["NEXT_PUBLIC_SITE_URL", "NEXT_PUBLIC_API_URL"], () => {
+await check("Site", ["NEXT_PUBLIC_API_URL"], () => {
+  if (!env.NEXT_PUBLIC_SITE_URL) return "no address set. Netlify fills it in. Anywhere else, set NEXT_PUBLIC_SITE_URL";
   const url = new URL(env.NEXT_PUBLIC_SITE_URL);
   need(env.NEXT_PUBLIC_API_URL === "/api", "NEXT_PUBLIC_API_URL should be /api");
   need(url.protocol === "https:" || url.hostname === "localhost", "NEXT_PUBLIC_SITE_URL should start with https://");
@@ -39,7 +40,23 @@ await check("Database", ["MONGODB_URI"], async () => {
   }
 });
 await check("Sign-in", ["BETTER_AUTH_SECRET"], () => need(env.BETTER_AUTH_SECRET.length >= 32, "BETTER_AUTH_SECRET should have at least 32 characters"));
-await check("Email", ["SMTP_HOST", "MAIL_FROM"], async () => {
+const mailFrom = env.MAIL_FROM || (env.RESEND_API_KEY ? "onboarding@resend.dev" : "");
+if (env.RESEND_API_KEY)
+  await check("Email", [], async () => {
+    need(/^[^\s@<>]+@[^\s@<>]+$/.test(mailFrom), "MAIL_FROM should be only an address, such as hello@example.com");
+    const res = await fetch(`${env.RESEND_API_URL || "https://api.resend.com"}/domains`, { headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "User-Agent": "nodejs" } });
+    const body = await res.json().catch(() => ({}));
+    // A key that may only send cannot list domains, but this answer shows that Resend knows it.
+    const sendOnly = body.name === "restricted_api_key";
+    need(res.ok || sendOnly, `Resend refused the key (${res.status})`);
+    if (mailFrom.endsWith("@resend.dev")) return "Resend works, in test mode: emails reach only the address you joined Resend with";
+    if (sendOnly) return `Resend works. Check on resend.com/domains that the domain of ${mailFrom} says Verified`;
+    const domain = body.data?.find((x) => x.name === mailFrom.split("@")[1]);
+    need(domain, `add the domain of ${mailFrom} on resend.com/domains`);
+    need(domain.status === "verified", `${domain.name} is not verified yet (${domain.status}). See resend.com/domains`);
+    return `Resend works, and ${domain.name} is verified`;
+  });
+else await check("Email", env.SMTP_HOST ? ["MAIL_FROM"] : ["RESEND_API_KEY"], async () => {
   need(/^[^\s@<>]+@[^\s@<>]+$/.test(env.MAIL_FROM), "MAIL_FROM should be only an address, such as hello@example.com");
   const port = Number(env.SMTP_PORT || 587);
   const auth = env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASSWORD ?? "" } : undefined;

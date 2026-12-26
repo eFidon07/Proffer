@@ -20,7 +20,10 @@ export const env = {
   },
   /** Becomes an admin as soon as this address is confirmed. */
   adminEmail: () => process.env.ADMIN_EMAIL?.trim().toLowerCase(),
-  mailFrom: () => required("MAIL_FROM"),
+  /** Null until its key is set. It comes before SMTP. The tests point the address at a pretend Resend. */
+  resend: () => (process.env.RESEND_API_KEY ? { key: process.env.RESEND_API_KEY, url: process.env.RESEND_API_URL || "https://api.resend.com" } : null),
+  /** Resend lends an address for trying things out. It reaches only the owner of the Resend account. */
+  mailFrom: () => process.env.MAIL_FROM || (env.resend() ? "onboarding@resend.dev" : required("MAIL_FROM")),
   paystackKey: () => process.env.PAYSTACK_SECRET_KEY,
   paystackWebhookSecret: () => process.env.PAYSTACK_WEBHOOK_SECRET,
   /** The tests point this at a pretend Paystack. */
@@ -48,15 +51,24 @@ const imageStores = [
 /** Where links in emails lead. Netlify previews link to themselves, not to the live site. See next.config.ts. */
 export function siteUrl() {
   const preview = process.env.DEPLOY_CONTEXT && process.env.DEPLOY_CONTEXT !== "production" && process.env.DEPLOY_PRIME_URL;
-  return new URL(preview || required("NEXT_PUBLIC_SITE_URL")).origin;
+  // Named in full, because on Netlify the build writes the address in here.
+  return new URL(preview || process.env.NEXT_PUBLIC_SITE_URL || required("NEXT_PUBLIC_SITE_URL")).origin;
 }
 
 /** Every address this deployment answers on. */
 export const siteOrigins = () => [siteUrl(), process.env.DEPLOY_PRIME_URL, process.env.DEPLOY_URL].filter((x): x is string => !!x);
 
+/** `testing` means that emails reach only the owner of the Resend account, until MAIL_FROM is on a domain of your own. */
+export function emailStatus() {
+  const service = env.resend() ? "resend" : env.smtp() ? "smtp" : null;
+  return { service, testing: service === "resend" && env.mailFrom().endsWith("@resend.dev") };
+}
+
 /** The names of settings that are still empty. Used by /api/health. */
 export function missingSettings() {
-  const needed = ["MONGODB_URI", "BETTER_AUTH_SECRET", "NEXT_PUBLIC_SITE_URL", "SMTP_HOST", "MAIL_FROM", "CRON_SECRET"];
+  const needed = ["MONGODB_URI", "BETTER_AUTH_SECRET", "CRON_SECRET"];
+  if (!process.env.NEXT_PUBLIC_SITE_URL) needed.push("NEXT_PUBLIC_SITE_URL");
+  if (!env.resend()) needed.push(...(process.env.SMTP_HOST ? ["MAIL_FROM"] : ["RESEND_API_KEY"]));
   if (process.env.NEXT_PUBLIC_PAID_PLANS === "1") needed.push("PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET");
   // Both image stores are optional, but one that is only half filled in is a mistake.
   for (const names of imageStores) if (names.some((name) => process.env[name])) needed.push(...names);

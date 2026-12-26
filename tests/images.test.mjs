@@ -132,7 +132,7 @@ test("a shared image stays until its last user is gone, and a failed deletion is
   ok(await call("DELETE", `/data/quotes/${again.q.id}`));
   broken = "";
   assert.equal(r2.size, 4);
-  assert.equal((await daily()).body.looked["images deleted"], 1);
+  assert.equal((await daily()).body.looked["images checked"], 1);
   assert.equal(r2.size, 3);
   assert.equal((await fetch(site.url + again.src)).status, 404);
 });
@@ -144,6 +144,38 @@ test("an image that cannot be stored is not saved as if it were", async () => {
   assert.match(res.message, /could not be saved/);
   broken = "";
   assert.equal((await call("GET", "/data?scope=app")).body.quotes.find((x) => x.id === q.id).blocks[0].src, second.src);
+});
+
+test("a replaced picture can be put back for a week, and is deleted after that", async () => {
+  const files = site.db.collection("files");
+  const idOf = (src) => src.split("/").at(-1);
+  const aWeekPasses = () => files.updateMany({ check: { $exists: true } }, { $set: { check: new Date(0) } });
+  const change = async (q, src) => ok(await save(call, { ...q, blocks: [{ ...q.blocks[0], src }], revision: q.revision + 1 }));
+  let { q, src } = await withPicture(call, 7);
+  // Pictures still in use are looked at once, and stay.
+  await aWeekPasses();
+  await daily();
+  await opens(src, 7);
+  assert.equal((await files.findOne({ _id: idOf(src) })).check, undefined);
+
+  q = await change(q, picture(8));
+  const newer = q.blocks[0].src;
+  await daily();
+  await opens(src, 7);
+  q = await change(q, src); // Undo
+  await aWeekPasses();
+  await daily();
+  await opens(src, 7);
+  assert.equal((await fetch(site.url + newer)).status, 404);
+
+  // The same for a logo.
+  const { brand } = (await call("GET", "/data?scope=app")).body;
+  const old = ok(await call("PUT", "/data/brand", { ...brand, logo: picture(10) })).logo;
+  ok(await call("PUT", "/data/brand", { ...brand, logo: null }));
+  await opens(old, 10);
+  await aWeekPasses();
+  await daily();
+  assert.equal((await fetch(site.url + old)).status, 404);
 });
 
 test("deleting the account empties the store", async () => {

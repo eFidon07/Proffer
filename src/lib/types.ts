@@ -244,6 +244,8 @@ export interface Payment {
   method: string;
   status: "paid" | "failed" | "refunding" | "refunded";
   at: string;
+  /** The customer has asked their bank for the money back, and it is not settled yet. */
+  disputed?: boolean;
 }
 
 /** What an owner sees about their paid plan or trial. Null on Free, and when an admin gave the plan away. */

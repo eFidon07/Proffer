@@ -59,6 +59,8 @@ export type StoredPayment = Omit<Payment, "id" | "status"> & {
   /** The full price of a month. `amount` is lower when unused time was taken off. */
   price: number;
   status: Payment["status"] | "pending" | "abandoned";
+  /** The newest dispute about it on Paystack. `disputed` is true while it is open. */
+  disputeId?: string;
 };
 
 export interface Member {
@@ -83,8 +85,8 @@ export interface StoredFile {
   /** Its name in R2 or Cloudinary. */
   key?: string;
   data?: Binary;
-  /** Something that used it was deleted. Cleared once we know whether anything else still needs it. */
-  check?: boolean;
+  /** When to see whether anything still uses it. Missing means that something did, and nothing has changed since. */
+  check?: Date;
 }
 
 export interface StoredInvitation {

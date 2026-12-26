@@ -13,7 +13,7 @@ import { getAuth } from "./auth";
 import { billingOf, refundPayment } from "./billing";
 import { getDb, withId, type AuthUser, type Business, type Db, type StoredPayment } from "./db";
 import { siteUrl } from "./env";
-import { storeImages } from "./files";
+import { imagesIn, releaseImages, removeUnusedImages, storeImages } from "./files";
 import { HttpError, isDuplicate, limit, readBody } from "./http";
 import { invite } from "./invitations";
 import { sendMailLater } from "./mail";
@@ -45,8 +45,8 @@ function toTicket(t: Ticket & { userId?: unknown }): Ticket {
 
 /** People who opened the checkout and left are not payments. */
 const settled = { status: { $nin: ["pending" as const, "abandoned" as const] } };
-const toPayment = ({ _id: id, userName, plan, amount, method, status, at }: StoredPayment): Payment => ({
-  id, userName, plan, amount, method, at, status: status as Payment["status"],
+const toPayment = ({ _id: id, userName, plan, amount, method, status, at, disputed }: StoredPayment): Payment => ({
+  id, userName, plan, amount, method, at, disputed, status: status as Payment["status"],
 });
 
 async function teamOf(d: Db, businessId: string): Promise<TeamMember[]> {
@@ -273,11 +273,15 @@ const collections: Partial<Record<CollectionName, Handler>> = {
         const s = await editor(req);
         if (!before && isBasic(s.business.settings.plan)) throw new HttpError(403, "Saving your own templates is part of Pro. Choose a plan in Settings.");
         const mine: Template = { ...input, tier: "free", featured: false, published: true, uses: before?.uses ?? 0, updatedAt: now() };
-        return putOwned("templates", mine, s.business._id);
+        const saved = await putOwned("templates", mine, s.business._id);
+        // Another business's template never gets this far, because saving it fails.
+        await releaseImages(before, saved);
+        return saved;
       }
       if (!user.admin) throw new HttpError(403, "Only admins can change the template library.");
       const shared: Template = { ...input, uses: before?.uses ?? 0, updatedAt: now() };
       await putOwned("templates", shared, null);
+      await releaseImages(before, shared);
       await audit(user, "templates", before ?? undefined, shared);
       return shared;
     },
@@ -287,12 +291,14 @@ const collections: Partial<Record<CollectionName, Handler>> = {
       if (!before) return;
       if (before.businessId) {
         const s = await editor(req);
-        await d.templates.deleteOne({ _id: id, businessId: s.business._id });
+        const { deletedCount } = await d.templates.deleteOne({ _id: id, businessId: s.business._id });
+        if (deletedCount) await removeUnusedImages(imagesIn(before));
         return;
       }
       const user = await requireAdmin(req.headers);
       if (id === "tpl_blank") throw new HttpError(409, "New quotations start from this template, so it cannot be deleted. Hide it instead.");
       await d.templates.deleteOne({ _id: id, businessId: null });
+      await removeUnusedImages(imagesIn(before));
       await audit(user, "templates", before, undefined);
     },
   },
@@ -521,6 +527,7 @@ const records: Partial<Record<RecordName, (req: Request) => Promise<unknown>>> =
     await checkMaintenance(s.user);
     const brand = await storeImages(await readBody(req, schemas.brand));
     await (await getDb()).businesses.updateOne({ _id: s.business._id }, { $set: { brand } });
+    await releaseImages(s.business.brand, brand);
     return brand;
   },
   settings: saveSettings,

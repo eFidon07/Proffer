@@ -16,7 +16,8 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 
 - [x] **[Business]** Choose the hosting (Netlify), the database (MongoDB) and how sign-in works (built here, with Better Auth).
 - [ ] **[Business]** Create the MongoDB Atlas cluster, in AWS N. Virginia, close to where Netlify runs the site. The README has the steps.
-- [ ] **[Business]** Choose an email service that offers SMTP, and verify your domain (SPF, DKIM and DMARC) so quotations do not land in spam.
+- [ ] **[Business]** Create a Resend account and add `RESEND_API_KEY`. Then buy a domain, verify it with Resend, and set `MAIL_FROM`. **Until then, emails reach only you.** Add a DMARC record too, so quotations do not land in spam.
+- [x] **[Backend]** Send email through Resend, with only its key.
 - [ ] **[Business]** Create a Cloudinary account and add its three values, so images do not fill the database. Later, add R2 the same way.
 - [ ] **[Backend]** Add every value in `.env.example` to Netlify **before the first deploy**, and mark only the real secrets as secret. Do not set `DEMO_BUILD` for the live site. Use a separate database for Deploy Previews, or turn them off.
 - [x] **[Backend]** Prepare the app for Netlify: build settings, the daily job, visitor addresses, and its time and size limits.
@@ -86,7 +87,8 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Enforce what only paid plans include: Pro templates, drawn signatures, automatic reminders and saving templates.
 - [x] **[UI]** Load landing page prices from the backend.
 - [ ] **[Business]** Decide whether the refund rules drafted in the Terms suit you (section 8, shown once you sell plans), and ask an accountant about VAT on what you charge.
-- [ ] **[Backend]** Handle disputed payments (chargebacks). For now, watch for them on the Paystack dashboard.
+- [x] **[Backend]** Handle disputed payments (chargebacks): stop charging the card, tell the admins, block a second refund and record the result.
+- [ ] **[Business]** Turn on dispute emails on the Paystack dashboard as well, and check the first real dispute by hand. Paystack's documentation could not be opened while this was built, so it was tested only against a pretend one.
 
 ### Legal and identity
 
@@ -102,10 +104,11 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 ### Safety net
 
 - [ ] **[Business]** Serve the site and API over HTTPS only.
-- [ ] **[Backend]** Turn on automatic database backups, and **restore one** to prove it works.
+- [x] **[Backend]** Add `npm run backup` and `npm run restore`, and test that the site runs on a restored copy.
+- [ ] **[Business]** Run a backup of the live database every week, and restore one to prove it works. Move to an Atlas cluster with automatic backups before customers depend on the site.
 - [x] **[UI + Backend]** Send errors to a tracking service, without personal data.
 - [ ] **[Business]** Create a Sentry account and add `NEXT_PUBLIC_SENTRY_DSN`. Nothing is tracked until then.
-- [ ] **[Backend]** Keep secrets out of the front end. Anything starting with `NEXT_PUBLIC_` is visible to everyone.
+- [x] **[Backend]** Keep secrets out of the front end. A test looks for them in what browsers download. Anything starting with `NEXT_PUBLIC_` is visible to everyone.
 
 ---
 
@@ -115,7 +118,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 
 - [x] **[Backend]** Store logos, images and drawn signatures apart from the records.
 - [x] **[Backend]** Keep images in Cloudflare R2 or Cloudinary, and move them across when the service changes.
-- [ ] **[Backend]** Delete old logos and pictures after they are replaced (`src/server/files.ts`).
+- [x] **[Backend]** Delete old logos and pictures a week after they are replaced (`src/server/files.ts`).
 - [x] **[Backend]** Apply closed sign-ups, email confirmation and maintenance mode.
 - [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
 - [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.
@@ -124,7 +127,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Write the audit log on the server.
 - [x] **[Backend]** Count template use, and calculate the numbers on the admin overview.
 - [x] **[UI]** Replace "Admin User" with the signed-in admin's name (`audit.ts` and `shell.tsx`).
-- [ ] **[UI + Backend]** Add paging and server-side search once lists reach several hundred records.
+- [ ] **[UI + Backend]** Add paging and server-side search before any business reaches about 3,000 quotations. 2,000 load in 0.2 seconds on a fast connection and take 6.7 MB. Netlify stops at 20 MB.
 - [ ] **[UI]** Check every claim on the landing page (`src/app/page.tsx`) against what works at launch.
 
 ### Quality
@@ -135,7 +138,8 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [ ] **[UI]** Print and save a PDF from Safari and Firefox, using a long quotation.
 - [ ] **[UI]** Test with a screen reader, and use the whole editor by keyboard.
 - [ ] **[UI]** Try it on a slow phone connection.
-- [ ] **[UI + Backend]** Run lint, type check, build and tests automatically before each release.
+- [x] **[UI + Backend]** Run lint, type check, build and tests automatically on every push.
+- [ ] **[Business]** Optional: in GitHub, protect `main` so that nothing merges until the checks pass.
 
 ### Launch readiness
 

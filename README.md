@@ -15,7 +15,7 @@ The UI and the backend are both in this repository. The UI also runs on its own,
 1. Create a free cluster at [MongoDB Atlas](https://www.mongodb.com/atlas). A database on your own computer also works, but it must run as a replica set.
 2. Copy `.env.example` to `.env.local` and fill it in. Put your own address in `ADMIN_EMAIL`.
 3. Run `npm run check-setup`. It tries the database, the email service and Paystack, and says what is wrong. It sends nothing and charges nobody.
-4. Run `npm run dev` and sign up. Until `SMTP_HOST` is set, emails such as "Confirm your email" appear in the terminal.
+4. Run `npm run dev` and sign up. Until `RESEND_API_KEY` is set, emails such as "Confirm your email" appear in the terminal.
 5. Open the link that confirms your address. That makes you the first admin. Sign in at `/admin-login`.
 
 The first request creates the indexes, the starter templates, the plans and the platform settings.
@@ -25,6 +25,8 @@ The first request creates the indexes, the starter templates, the plans and the 
 | `npm run build` then `npm start` | Production build. Needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` to build a demo on purpose |
 | `npm test` | Runs the built site against a test database. See [Tests](#tests) |
 | `npm run check-setup` | Tries every setting and says what is missing or wrong |
+| `npm run backup` | Saves the database to a file in `backups/`. See [Backups](#backups) |
+| `npm run restore -- file` | Puts such a file into an empty database |
 | `npm run make-admin -- email` | Gives an account admin rights. Add `--remove` before the email to take them away |
 | `npm run lint` | ESLint, including the React Compiler rules |
 | `npm run typecheck` | Generates route types, then runs TypeScript |
@@ -50,7 +52,8 @@ The first request creates the indexes, the starter templates, the plans and the 
 | Zod 4 | Checks every request |
 | aws4fetch | Signs requests to R2 |
 | Sentry | Error tracking, when `NEXT_PUBLIC_SENTRY_DSN` is set |
-| Nodemailer | Sends email through any SMTP service |
+| Resend | Sends email, through its web interface |
+| Nodemailer | Sends email through any other SMTP service |
 | Zustand 5 | Client state |
 | Sonner | Toasts |
 | Lucide | Icons |
@@ -131,7 +134,8 @@ src/
   stores/app-store.ts      Client state with optimistic saves
 netlify/functions/daily.mts   Starts the daily job
 netlify.toml               Build settings
-scripts/                   check-setup and make-admin
+scripts/                   check-setup, make-admin, and backup and restore
+.github/workflows/         The checks that run on every push
 tests/                     Backend tests
 ```
 
@@ -195,7 +199,7 @@ Rules to keep when you change it:
 - **Quotations change only through `change()`.** It saves only if nobody else has written since it read, and otherwise starts again.
 - **Mark errors people should read with `HttpError`.** Anything else is logged and shown as "Something went wrong".
 - **Roles:** Viewers read. Editors also manage quotations, clients, the catalogue and their own templates. Only the Owner changes the Brand kit, the quotation defaults and the team.
-- **Images** are stored once, under their hash. The `files` collection notes where each one is. See [Images](#images). They are deleted with the quotation or account that used them. An old logo stays after it is replaced.
+- **Images** are stored once, under their hash. The `files` collection notes where each one is. See [Images](#images). They are deleted with the quotation or account that used them. A picture that was replaced is deleted a week later, so an undo still works.
 
 `src/proxy.ts` sends signed-out visitors to sign in. It only checks that a cookie exists, so the real checks are in the API.
 
@@ -257,9 +261,35 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/jobs/dail
 
 A client gets at most two automatic reminders for each validity date, and none while their own question is waiting for an answer.
 
+## Email
+
+Set `RESEND_API_KEY` and email works. Until `MAIL_FROM` is set, Resend's test address is used, and **emails reach only the address you joined Resend with**. `/api/health` then says `"testing":true`.
+
+**To reach everyone:** buy a domain, add it at [resend.com/domains](https://resend.com/domains), copy the records it shows to where you bought the domain, and wait for **Verified**. Then set `MAIL_FROM`, such as `hello@yourdomain.com`, and deploy again.
+
+| Email | Without it |
+| --- | --- |
+| Confirm your address, after sign-up or changing it | People can sign in, but cannot email quotations, and nobody becomes the first admin |
+| Reset password | Someone who forgets a password is locked out |
+| Team and user invitations | Nobody can join a business |
+| Quotations, replies to a client's question, reminders to clients | Copy the link and send it yourself. Automatic reminders do not go out |
+| News about a quotation: opened, accepted, question, about to expire | It still shows in the app |
+| Payments, renewals, refunds and disputes | Owners still see most of it in the app, but admins miss refund problems and disputes |
+| Support replies, and accounts that were deleted | Support replies still show under Help |
+
+Resend's free plan sends 100 emails a day and 3,000 a month **for the whole site**. The app lets one business send 100 quotations a day, so move to a paid plan as you grow.
+
+To use another service, leave `RESEND_API_KEY` empty and fill in the `SMTP_` values.
+
+## Backups
+
+Atlas's free cluster makes no backups by itself. Until you pay for one that does, run `npm run backup` with the live `MONGODB_URI`, at a quiet time and at least weekly. The file holds personal data, so keep it somewhere private. Git ignores the `backups` folder. Images are in it only while they are stored in the database.
+
+To restore, name a new database in `MONGODB_URI`, such as `proffer_restored`, and run `npm run restore -- backups/<file>`. It refuses a database that already holds something. Everyone has to sign in again afterwards.
+
 ## Tests
 
-`npm test` starts the built site with a pretend mail server and a pretend Paystack. It tests sign-in, privacy between businesses, signing, roles, admin work, payments and reminders. It needs a MongoDB replica set used only for tests, and erases the databases `proffer_test` and `proffer_test_billing` on it each time.
+`npm test` starts the built site with pretend copies of the services it uses. It tests sign-in, privacy between businesses, signing, roles, admin work, payments, reminders, images, email and backups. It needs a MongoDB replica set used only for tests, and erases the databases on it whose names start with `proffer_test` each time. GitHub runs these tests, lint, the type check and a build on every push (`.github/workflows/checks.yml`).
 
 ```bash
 NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run build
@@ -271,9 +301,9 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 `netlify.toml` holds the build settings, and Netlify adds its Next.js support by itself.
 
 1. **Database:** in Atlas, create a cluster in **AWS, N. Virginia (us-east-1)**. Netlify's free plan runs the site in Ohio, and a database far away makes every page slow. Create a database user with a long random password, and allow access from anywhere (`0.0.0.0/0`), because Netlify's addresses change.
-2. **Values:** fill in a copy of `.env.example`, with the live address in `NEXT_PUBLIC_SITE_URL`. Try it with `npm run check-setup`.
+2. **Values:** fill in a copy of `.env.example`. You do not need the live address: Netlify gives it to the build, and links follow when you add a domain and deploy again. Try it with `npm run check-setup`.
 3. **Project:** in Netlify, import the repository from GitHub and choose the `main` branch. Add the values **before the first deploy**. Pasting the whole file works.
-4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `SMTP_PASSWORD`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `SENTRY_AUTH_TOKEN`, `CLOUDINARY_API_SECRET` and `R2_SECRET_ACCESS_KEY`. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
+4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `SENTRY_AUTH_TOKEN`, `CLOUDINARY_API_SECRET` and `R2_SECRET_ACCESS_KEY`, and `SMTP_PASSWORD` if you use it. Leave out the ones you have not filled in. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
 5. **Previews:** give Deploy Previews a different `MONGODB_URI`, so they never touch real data, or turn them off.
 6. **Check:** deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a value, deploy again.
 7. **Admin:** sign up with the address in `ADMIN_EMAIL` and confirm it.
