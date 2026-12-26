@@ -1,4 +1,5 @@
 import "server-only";
+import type { Each } from "./daily";
 import { ObjectId } from "mongodb";
 import { formatDate } from "@/lib/dates";
 import { isBasic } from "@/lib/features";
@@ -77,7 +78,7 @@ async function warn(d: Db, b: Business, id: string) {
 }
 
 /** Reminds clients who have not replied, and warns businesses about quotations that end within two days. */
-export async function dailyReminders(each: <T>(name: string, items: AsyncIterable<T>, run: (item: T) => Promise<unknown>) => Promise<void>) {
+export async function dailyReminders(each: Each) {
   const d = await getDb();
   const open = { status: { $in: ["sent" as const, "viewed" as const] }, archived: false, removed: { $ne: true } };
   const soon = new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10);

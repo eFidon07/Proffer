@@ -17,6 +17,7 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 - [x] **[Business]** Choose the hosting (Netlify), the database (MongoDB) and how sign-in works (built here, with Better Auth).
 - [ ] **[Business]** Create the MongoDB Atlas cluster, in AWS N. Virginia, close to where Netlify runs the site. The README has the steps.
 - [ ] **[Business]** Choose an email service that offers SMTP, and verify your domain (SPF, DKIM and DMARC) so quotations do not land in spam.
+- [ ] **[Business]** Create a Cloudinary account and add its three values, so images do not fill the database. Later, add R2 the same way.
 - [ ] **[Backend]** Add every value in `.env.example` to Netlify **before the first deploy**, and mark only the real secrets as secret. Do not set `DEMO_BUILD` for the live site. Use a separate database for Deploy Previews, or turn them off.
 - [x] **[Backend]** Prepare the app for Netlify: build settings, the daily job, visitor addresses, and its time and size limits.
 - [ ] **[Backend]** After the first deploy, run the `daily` function once by hand and check that its log says `200`.
@@ -112,8 +113,9 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 
 ### Product
 
-- [x] **[Backend]** Store logos, images and drawn signatures apart from the records. They are in the database.
-- [ ] **[Backend]** Move them to file storage such as Netlify Blobs when they outgrow the database, and delete old logos after they are replaced (`src/server/files.ts`).
+- [x] **[Backend]** Store logos, images and drawn signatures apart from the records.
+- [x] **[Backend]** Keep images in Cloudflare R2 or Cloudinary, and move them across when the service changes.
+- [ ] **[Backend]** Delete old logos and pictures after they are replaced (`src/server/files.ts`).
 - [x] **[Backend]** Apply closed sign-ups, email confirmation and maintenance mode.
 - [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
 - [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.

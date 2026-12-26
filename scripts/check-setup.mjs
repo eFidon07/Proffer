@@ -1,5 +1,6 @@
 // Tries every setting in .env.local, or in the environment: npm run check-setup
 // It sends no email, charges nobody and changes nothing.
+import { AwsClient } from "aws4fetch";
 import { MongoClient } from "mongodb";
 import { createTransport } from "nodemailer";
 
@@ -46,6 +47,24 @@ await check("Email", ["SMTP_HOST", "MAIL_FROM"], async () => {
   return `signed in to ${env.SMTP_HOST}`;
 });
 await check("Daily job", ["CRON_SECRET"], () => need(env.CRON_SECRET.length >= 16, "CRON_SECRET should have at least 16 characters"));
+const filled = (names) => names.some((n) => env[n]);
+const r2 = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"];
+const cloudinary = ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"];
+if (filled(r2))
+  await check("R2", r2, async () => {
+    const client = new AwsClient({ accessKeyId: env.R2_ACCESS_KEY_ID, secretAccessKey: env.R2_SECRET_ACCESS_KEY, service: "s3", region: "auto", retries: 0 });
+    const res = await client.fetch(`${env.R2_ENDPOINT || `https://${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`}/${env.R2_BUCKET}?list-type=2&max-keys=1`);
+    need(res.ok, `R2 refused (${res.status}). Check the keys, the bucket's name, and that the token may read and write it`);
+    return `bucket "${env.R2_BUCKET}" opens. New images go here`;
+  });
+if (filled(cloudinary))
+  await check("Cloudinary", cloudinary, async () => {
+    const auth = Buffer.from(`${env.CLOUDINARY_API_KEY}:${env.CLOUDINARY_API_SECRET}`).toString("base64");
+    const res = await fetch(`${env.CLOUDINARY_TEST_URL || "https://api.cloudinary.com"}/v1_1/${env.CLOUDINARY_CLOUD_NAME}/ping`, { headers: { Authorization: `Basic ${auth}` } });
+    need(res.ok, `Cloudinary refused the values (${res.status})`);
+    return r2.every((n) => env[n]) ? "signed in. R2 is used first" : "signed in. New images go here";
+  });
+if (!filled(r2) && !filled(cloudinary)) say("-", "Images", "kept in the database");
 if (env.ADMIN_EMAIL) say("\u2713", "First admin", env.ADMIN_EMAIL);
 else say("-", "First admin", "ADMIN_EMAIL is empty");
 if (env.NEXT_PUBLIC_PAID_PLANS !== "1") say("-", "Payments", "off, because NEXT_PUBLIC_PAID_PLANS is not 1");

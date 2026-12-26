@@ -1,5 +1,6 @@
 import { getDb } from "@/server/db";
 import { missingSettings } from "@/server/env";
+import { imageStatus } from "@/server/files";
 import { route } from "@/server/http";
 import { report } from "@/server/report";
 
@@ -13,6 +14,7 @@ export const GET = route(async () => {
       return false;
     },
   );
+  const images = database ? await imageStatus() : null;
   const ok = database && !missing.length;
-  return Response.json({ ok, database, missing }, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  return Response.json({ ok, database, images, missing }, { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 });

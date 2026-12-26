@@ -1,4 +1,5 @@
 import "server-only";
+import type { Each } from "./daily";
 import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import type { PaymentResult, PlanState } from "@/lib/api/types";
@@ -350,7 +351,7 @@ async function recheck(d: Db, p: StoredPayment) {
 }
 
 /** Everything about plans that depends on the date. `each` runs a list one by one and carries on after an error. */
-export async function dailyBilling(each: <T>(name: string, items: AsyncIterable<T>, run: (item: T) => Promise<unknown>) => Promise<void>) {
+export async function dailyBilling(each: Each) {
   const d = await getDb();
   await each("payments checked", d.payments.find({ status: { $in: ["pending", "refunding"] }, at: { $lt: new Date(Date.now() - 600_000).toISOString() } }), (p) => recheck(d, p));
 

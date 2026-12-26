@@ -6,9 +6,15 @@ import { site } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Privacy", description: `What ${site.name} stores about people, why, and how to have it removed.` };
 
+// Both are listed while images move from one to the other.
+const stores: string[] = [];
+if (process.env.R2_BUCKET) stores.push("Cloudflare");
+if (process.env.CLOUDINARY_CLOUD_NAME) stores.push("Cloudinary");
+
 const companies: [string, string, string][] = [
   ["Netlify", "Runs the site", "Everything passes through it, including IP addresses"],
-  ["MongoDB Atlas", "Stores the data", "Everything we store"],
+  ["MongoDB Atlas", "Stores the data", stores.length ? "Everything we store, except images" : "Everything we store"],
+  ...stores.map((name): [string, string, string] => [name, "Stores images", "Logos, pictures and drawn signatures"]),
   [legal.emailProvider, "Sends our emails", "Email addresses, names and the messages"],
 ];
 if (features.paidPlans) companies.push(["Paystack", "Takes payments", "Your email address, the amount, and the card or bank details you give them"]);

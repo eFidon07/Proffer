@@ -26,7 +26,24 @@ export const env = {
   /** The tests point this at a pretend Paystack. */
   paystackUrl: () => process.env.PAYSTACK_API_URL || "https://api.paystack.co",
   cronSecret: () => process.env.CRON_SECRET,
+  /** Null until every R2 value is set. */
+  r2: () => {
+    const { R2_ACCOUNT_ID, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey, R2_BUCKET: bucket, R2_ENDPOINT } = process.env;
+    if (!R2_ACCOUNT_ID || !accessKeyId || !secretAccessKey || !bucket) return null;
+    return { accessKeyId, secretAccessKey, bucket, endpoint: R2_ENDPOINT || `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com` };
+  },
+  /** Null until every Cloudinary value is set. The tests point the addresses at a pretend Cloudinary. */
+  cloudinary: () => {
+    const { CLOUDINARY_CLOUD_NAME: cloudName, CLOUDINARY_API_KEY: apiKey, CLOUDINARY_API_SECRET: apiSecret, CLOUDINARY_TEST_URL: test } = process.env;
+    if (!cloudName || !apiKey || !apiSecret) return null;
+    return { cloudName, apiKey, apiSecret, apiUrl: test || "https://api.cloudinary.com", deliveryUrl: test || "https://res.cloudinary.com" };
+  },
 };
+
+const imageStores = [
+  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET"],
+  ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"],
+];
 
 /** Where links in emails lead. Netlify previews link to themselves, not to the live site. See next.config.ts. */
 export function siteUrl() {
@@ -41,5 +58,7 @@ export const siteOrigins = () => [siteUrl(), process.env.DEPLOY_PRIME_URL, proce
 export function missingSettings() {
   const needed = ["MONGODB_URI", "BETTER_AUTH_SECRET", "NEXT_PUBLIC_SITE_URL", "SMTP_HOST", "MAIL_FROM", "CRON_SECRET"];
   if (process.env.NEXT_PUBLIC_PAID_PLANS === "1") needed.push("PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET");
+  // Both image stores are optional, but one that is only half filled in is a mistake.
+  for (const names of imageStores) if (names.some((name) => process.env[name])) needed.push(...names);
   return needed.filter((name) => !process.env[name]);
 }

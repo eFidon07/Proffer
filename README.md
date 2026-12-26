@@ -48,6 +48,7 @@ The first request creates the indexes, the starter templates, the plans and the 
 | MongoDB driver 7 | Database. Better Auth does not support version 8 yet |
 | Better Auth | Accounts, passwords and sessions |
 | Zod 4 | Checks every request |
+| aws4fetch | Signs requests to R2 |
 | Sentry | Error tracking, when `NEXT_PUBLIC_SENTRY_DSN` is set |
 | Nodemailer | Sends email through any SMTP service |
 | Zustand 5 | Client state |
@@ -160,7 +161,8 @@ Routes in `src/app/api` are thin. The work is in `src/server`:
 | `data.ts` | Loads everything, and saves everything except quotations |
 | `quotes.ts` | Saving, emailing, viewing and signing quotations |
 | `invitations.ts` | Team and account invitations, and admin sign-in |
-| `files.ts` | Moves images out of records, and deletes ones no longer used |
+| `files.ts` | Moves images out of records, deletes ones no longer used, and moves them between stores |
+| `storage.ts` | Talks to R2 and Cloudinary, and chooses between them |
 | `privacy.ts` | Downloads or deletes everything about a person |
 | `report.ts` | Logs a problem and sends it to the error tracker |
 | `mail.ts` | Email |
@@ -193,7 +195,7 @@ Rules to keep when you change it:
 - **Quotations change only through `change()`.** It saves only if nobody else has written since it read, and otherwise starts again.
 - **Mark errors people should read with `HttpError`.** Anything else is logged and shown as "Something went wrong".
 - **Roles:** Viewers read. Editors also manage quotations, clients, the catalogue and their own templates. Only the Owner changes the Brand kit, the quotation defaults and the team.
-- **Images** are stored once in the `files` collection, under their hash. They are deleted with the quotation or account that used them. An old logo stays after it is replaced.
+- **Images** are stored once, under their hash. The `files` collection notes where each one is. See [Images](#images). They are deleted with the quotation or account that used them. An old logo stays after it is replaced.
 
 `src/proxy.ts` sends signed-out visitors to sign in. It only checks that a cookie exists, so the real checks are in the API.
 
@@ -212,6 +214,22 @@ To turn payments on:
 1. Open a Paystack account and finish their business checks.
 2. In the Paystack dashboard, set the webhook address to `https://your-site/api/paystack/webhook`, and generate a **webhook signing secret**.
 3. Add the Paystack values and `NEXT_PUBLIC_PAID_PLANS=1` in Netlify, then deploy again. Try it with test keys on a preview first.
+
+## Images
+
+| Values that are set | New images go to |
+| --- | --- |
+| All four `R2_` values, with or without Cloudinary | Cloudflare R2 |
+| Only the three `CLOUDINARY_` values | Cloudinary |
+| Neither | The database |
+
+Records only ever hold `/api/files/<hash>`, and the site fetches the image from wherever it is. So both services stay private, neither needs a domain, and changing service breaks no quotation.
+
+**To move from Cloudinary to R2:** add the R2 values, keep the Cloudinary ones, and deploy. New images go to R2 at once, and the daily job moves the rest. When `/api/health` shows `"toMove":0`, remove the Cloudinary values and deploy again.
+
+Give test sites their own database name. It is the folder their images go in, so deleting something on a test site cannot touch live images.
+
+To add another service, write its `put`, `get` and `remove` in `src/server/storage.ts`.
 
 ## Personal data
 
@@ -255,7 +273,7 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 1. **Database:** in Atlas, create a cluster in **AWS, N. Virginia (us-east-1)**. Netlify's free plan runs the site in Ohio, and a database far away makes every page slow. Create a database user with a long random password, and allow access from anywhere (`0.0.0.0/0`), because Netlify's addresses change.
 2. **Values:** fill in a copy of `.env.example`, with the live address in `NEXT_PUBLIC_SITE_URL`. Try it with `npm run check-setup`.
 3. **Project:** in Netlify, import the repository from GitHub and choose the `main` branch. Add the values **before the first deploy**. Pasting the whole file works.
-4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `SMTP_PASSWORD`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET` and `SENTRY_AUTH_TOKEN`. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
+4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `SMTP_PASSWORD`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `SENTRY_AUTH_TOKEN`, `CLOUDINARY_API_SECRET` and `R2_SECRET_ACCESS_KEY`. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
 5. **Previews:** give Deploy Previews a different `MONGODB_URI`, so they never touch real data, or turn them off.
 6. **Check:** deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a value, deploy again.
 7. **Admin:** sign up with the address in `ADMIN_EMAIL` and confirm it.

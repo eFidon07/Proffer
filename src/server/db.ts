@@ -8,6 +8,7 @@ import type {
   TeamMember, Template, Ticket,
 } from "@/lib/types";
 import { env } from "./env";
+import type { StoreName } from "./storage";
 
 /** Records keep the id the UI gave them, as Mongo's `_id`. */
 export type Stored<T extends { id: string }> = Omit<T, "id"> & { _id: string };
@@ -70,6 +71,20 @@ export interface Member {
   jobTitle: string;
   notify: Settings["notify"];
   removed: boolean;
+}
+
+/** An image. The id is its hash. */
+export interface StoredFile {
+  _id: string;
+  type: string;
+  createdAt: Date;
+  /** Where the image itself is. Missing means here, in `data`. */
+  store?: StoreName;
+  /** Its name in R2 or Cloudinary. */
+  key?: string;
+  data?: Binary;
+  /** Something that used it was deleted. Cleared once we know whether anything else still needs it. */
+  check?: boolean;
 }
 
 export interface StoredInvitation {
@@ -147,7 +162,7 @@ function connect() {
     announcements: db.collection<Stored<Announcement>>("announcements"),
     plans: db.collection<Omit<Plan, "id"> & { _id: PlanId }>("plans"),
     platform: db.collection<Platform & { _id: "platform" }>("platform"),
-    files: db.collection<{ _id: string; type: string; data: Binary; createdAt: Date }>("files"),
+    files: db.collection<StoredFile>("files"),
     limits: db.collection<{ _id: string; count: number; expiresAt: Date }>("limits"),
     meta: db.collection<{ _id: string; version: number }>("meta"),
   };
@@ -156,7 +171,7 @@ function connect() {
 export type Db = ReturnType<typeof connect>;
 
 /** Raise this when `prepare` changes, so it runs again on the next start. */
-const SCHEMA = 3;
+const SCHEMA = 4;
 
 /** Creates indexes and first records. Safe to run twice at once. */
 async function prepare(d: Db) {
@@ -181,6 +196,8 @@ async function prepare(d: Db) {
     d.audit.createIndex({ at: -1 }),
     d.sessions.createIndex({ userId: 1 }),
     d.accounts.createIndex({ userId: 1 }),
+    d.files.createIndex({ store: 1 }),
+    d.files.createIndex({ check: 1 }, { sparse: true }),
     d.limits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
   const first = <T extends { id: string }>({ id, ...rest }: T) => ({

@@ -27,6 +27,7 @@
     "@fontsource-variable/source-serif-4": "^6.0.0",
     "@fontsource-variable/work-sans": "^6.0.0",
     "@sentry/nextjs": "^11.29.0",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.32",
     "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",

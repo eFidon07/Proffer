@@ -30,6 +30,11 @@ const smtp = new SMTPServer({
   },
 });
 
+// Values in .env.local must not send test images to a real account.
+const noStores = Object.fromEntries(
+  ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_ENDPOINT", "CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].map((k) => [k, ""]),
+);
+
 /** Erases the database called `name`, then starts the site. */
 export async function start(name, port, env = {}) {
   await client.connect();
@@ -37,11 +42,23 @@ export async function start(name, port, env = {}) {
   site.url = `http://localhost:${port}`;
   await site.db.dropDatabase();
   await new Promise((ok) => smtp.listen(0, "127.0.0.1", ok));
+  await run(name, port, env);
+}
+
+/** Starts the site again with other settings, and keeps its database. */
+export async function restart(name, port, env) {
+  const gone = new Promise((ok) => server.once("exit", ok));
+  server.kill();
+  await gone;
+  await run(name, port, env);
+}
+
+async function run(name, port, env) {
   const target = new URL(uri);
   target.pathname = `/${name}`;
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     env: {
-      ...process.env, MONGODB_URI: target.href, BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only-for-tests", NEXT_PUBLIC_SITE_URL: site.url,
+      ...process.env, ...noStores, MONGODB_URI: target.href, BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only-for-tests", NEXT_PUBLIC_SITE_URL: site.url,
       SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.server.address().port), MAIL_FROM: "hello@proffer.example", CRON_SECRET: "only-for-tests-cron", ...env,
     },
   });
