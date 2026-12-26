@@ -19,7 +19,9 @@ for (const [n, name] of names.entries()) {
       const context = await browser.newContext({ baseURL: site.url, viewport: { width: 1366, height: 900 }, extraHTTPHeaders: { "X-Forwarded-For": `198.51.100.${n + 1}` }, ...options });
       context.setDefaultTimeout(15_000);
       const page = await context.newPage();
-      page.on("pageerror", (e) => problems.push(e.message));
+      // WebKit says this about our own requests when the test opens another page before they finish. Blocks by the policy read differently.
+      const cancelled = (text) => name === "webkit" && text.includes(new URL(site.url).host) && text.endsWith("due to access control checks.");
+      page.on("pageerror", (e) => cancelled(e.message) || problems.push(e.message));
       page.on("console", (m) => m.type() === "error" && /content.security.policy|refused to/i.test(m.text()) && problems.push(m.text()));
       return page;
     };
