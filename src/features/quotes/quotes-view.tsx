@@ -49,23 +49,31 @@ export function QuotesView() {
     ]);
     toast.success(`Exported ${plural(list.length, "quotation")}`);
   };
-  const archive = (list: Quote[], archived: boolean) => {
-    list.forEach((x) => void put("quotes", { ...x, archived }));
-    setPicked([]);
-    toast.success(`${archived ? "Archived" : "Restored"} ${plural(list.length, "quotation")}`);
+  /** Counts only what was really saved. Each failure shows its own message. */
+  const report = async (jobs: Promise<boolean>[], verb: string) => {
+    const done = (await Promise.all(jobs)).filter(Boolean).length;
+    if (done) toast.success(`${verb} ${plural(done, "quotation")}`);
   };
-  const del = (list: Quote[]) =>
+  const archive = (list: Quote[], archived: boolean) => {
+    setPicked([]);
+    void report(list.map((x) => put("quotes", { ...x, archived })), archived ? "Archived" : "Restored");
+  };
+  const del = (all: Quote[]) => {
+    // Accepted quotations are a record of what was agreed, so they can be archived but not deleted.
+    const list = all.filter((x) => x.status !== "accepted");
+    const kept = all.length - list.length;
+    if (!list.length) return toast.info("Accepted quotations are kept as a record. Archive them instead.");
     ask({
       title: list.length === 1 ? `Delete ${list[0].number}?` : `Delete ${plural(list.length, "quotation")}?`,
-      body: "This removes the quotation and its history, and the client link stops working. It cannot be undone.",
+      body: `This removes the quotation and its history, and the client link stops working. It cannot be undone.${kept ? ` ${plural(kept, "accepted quotation")} will be kept as a record.` : ""}`,
       action: "Delete",
       danger: true,
       run: () => {
-        list.forEach((x) => void remove("quotes", x.id));
         setPicked([]);
-        toast.success(`Deleted ${plural(list.length, "quotation")}`);
+        void report(list.map((x) => remove("quotes", x.id)), "Deleted");
       },
     });
+  };
 
   return (
     <>
@@ -149,8 +157,8 @@ export function QuotesView() {
                       {s !== "accepted" && s !== "declined" && <MenuItem href={`/quotes/${r.id}/edit`}><Pencil /> Edit</MenuItem>}
                       <MenuItem onClick={() => { const c = duplicateQuote(r); toast.success(`Created ${c.number}`); router.push(`/quotes/${c.id}/edit`); }}><Copy /> Duplicate</MenuItem>
                       <MenuItem onClick={() => archive([r], !r.archived)}>{r.archived ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}</MenuItem>
-                      <MenuSeparator />
-                      <MenuItem danger onClick={() => del([r])}><Trash2 /> Delete</MenuItem>
+                      {s !== "accepted" && <MenuSeparator />}
+                      {s !== "accepted" && <MenuItem danger onClick={() => del([r])}><Trash2 /> Delete</MenuItem>}
                     </Menu>
                   </Td>
                 </tr>

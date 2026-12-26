@@ -39,18 +39,19 @@ export function BrandView() {
     if (visual && drafts.length)
       ask({
         title: "Update your drafts too?",
-        body: `${plural(drafts.length, "draft")} can switch to the new colour and typefaces. Quotations you have already sent keep their look.`,
+        body: `${plural(drafts.length, "draft")} can switch to the new colour and typefaces. Quotations you have already sent stay as they are.`,
         action: "Update drafts",
         run: () => {
-          drafts.forEach((q) => void put("quotes", { ...q, design: withBrand(q.design, b), updatedAt: now() }));
-          toast.success("Drafts updated");
+          void Promise.all(drafts.map((q) => put("quotes", { ...q, design: withBrand(q.design, b), revision: q.revision + 1, updatedAt: now() }))).then(
+            (done) => done.every(Boolean) && toast.success("Drafts updated"),
+          );
         },
       });
   }
 
   return (
     <>
-      <PageHeader title="Brand kit" description="Set this once. Every template and new quotation picks it up." />
+      <PageHeader title="Brand kit" description="Set this once. Every template, draft and new quotation picks it up. Sent quotations keep the details they were sent with." />
       <div className="grid gap-12 lg:grid-cols-[1fr_23rem]">
         <div className="min-w-0 space-y-10">
           <Group title="Logo">

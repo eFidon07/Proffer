@@ -10,7 +10,7 @@ import { EmptyState, ErrorState } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/overlay";
 import { api, type ClientResponse, type PublicQuote } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/dates";
-import { papers } from "@/lib/design";
+import { printStyles } from "@/lib/design";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
@@ -55,7 +55,8 @@ export function ClientView({ id, preview, print }: { id: string; preview: boolea
   const open = status === "sent" || status === "viewed";
   const selected = chosen ?? quote.items.filter((i) => i.optional && i.selected).map((i) => i.id);
   const content = { ...quote, items: quote.items.map((i) => (i.optional ? { ...i, selected: selected.includes(i.id) } : i)) };
-  const total = formatMoney(totals(content).total, quote.currency);
+  const amount = totals(content).total;
+  const total = formatMoney(amount, quote.currency);
   const hasOptions = quote.items.some((i) => i.optional);
 
   async function respond(r: ClientResponse, done: string) {
@@ -69,14 +70,21 @@ export function ClientView({ id, preview, print }: { id: string; preview: boolea
       setPanel(null);
       toast.success(done);
     } catch (e) {
+      if ((e as { status?: number }).status === 409) {
+        setPanel(null);
+        setChosen(null);
+        setAttempt((n) => n + 1);
+        toast.warning(`${brand.businessName} changed this quotation while you had it open`, { description: "This is the new version. Please check it before you accept." });
+        return;
+      }
       toast.error((e as Error).message);
     }
   }
 
   return (
     <div className="pb-28 print:pb-0">
-      {/* Paper colour fills the whole printed page, margins included. */}
-      <style>{`@media print { html, body { background: ${papers[quote.design.paper].color} !important; } } @page { background: ${papers[quote.design.paper].color}; }`}</style>
+      {/* The paper, and the side column if there is one, fill every printed page. */}
+      <style>{printStyles(quote.design)}</style>
       {preview && <p className="no-print bg-canary-200 px-4 py-2 text-center text-sm">You are previewing what your client sees. Opens and responses are not recorded here.</p>}
       <header className="no-print mx-auto flex max-w-[58rem] items-center justify-between gap-4 px-4 py-4">
         <p className="min-w-0 truncate text-sm font-medium">{brand.businessName}</p>
@@ -89,7 +97,9 @@ export function ClientView({ id, preview, print }: { id: string; preview: boolea
           <div className={cn("no-print mb-4 flex items-start gap-3 p-4 text-sm max-sm:mx-4", status === "accepted" ? "bg-good-soft text-good" : status === "declined" ? "bg-rose-100 text-rose-700" : "bg-white")}>
             {status === "accepted" ? <Check className="size-5 shrink-0" aria-hidden /> : status === "declined" ? <X className="size-5 shrink-0" aria-hidden /> : <Clock className="size-5 shrink-0" aria-hidden />}
             <p>
-              {status === "accepted" && <>Accepted by {quote.acceptance?.name} on {formatDate(quote.acceptance?.at ?? "", "long")}. {brand.businessName} has been told.</>}
+              {status === "accepted" && (quote.acceptance?.mode === "manual"
+                ? <>{brand.businessName} marked this as accepted on {formatDate(quote.acceptance.at, "long")}. If you did not agree to it, contact them.</>
+                : <>Accepted by {quote.acceptance?.name} on {formatDate(quote.acceptance?.at ?? "", "long")}. {brand.businessName} has been told.</>)}
               {status === "declined" && <>You declined this quotation. If something has changed, contact {brand.businessName}.</>}
               {status === "expired" && <>This quotation expired on {formatDate(quote.validUntil, "long")}. Ask {brand.businessName} to renew it.</>}
             </p>
@@ -131,7 +141,7 @@ export function ClientView({ id, preview, print }: { id: string; preview: boolea
           defaultName={quote.client.name}
           business={brand.businessName}
           canDraw={platform.drawnSignatures}
-          onAccept={(a) => respond({ kind: "accept", ...a, optionalItemIds: selected }, "Quotation accepted")}
+          onAccept={(a) => respond({ kind: "accept", ...a, optionalItemIds: selected, revision: quote.revision, total: amount }, "Quotation accepted")}
         />
       </Modal>
       <Modal open={panel === "decline"} onOpenChange={() => setPanel(null)} title="Decline this quotation">

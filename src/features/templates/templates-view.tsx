@@ -9,13 +9,15 @@ import { SearchInput, Select } from "@/components/ui/field";
 import { Badge, EmptyState, PageHeader, Switch, Tabs } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
 import { layouts, withBrand } from "@/lib/design";
+import { features } from "@/lib/features";
 import { useApp, useData } from "@/stores/app-store";
 import { sampleMeta } from "./sample";
 
 export function TemplatesView() {
-  const all = useData("templates").filter((t) => t.published);
   const brand = useData("brand");
   const plan = useData("settings").plan;
+  // Without paid plans there is no way to unlock Pro templates, so do not show them to people on Free.
+  const all = useData("templates").filter((t) => t.published && (t.tier === "free" || plan !== "free" || features.paidPlans));
   const remove = useApp((s) => s.remove);
   const { ask, dialog } = useConfirm();
   const [tab, setTab] = useState<"library" | "mine">("library");

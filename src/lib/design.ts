@@ -1,3 +1,4 @@
+import { mix } from "./color";
 import type { Brand, Density, Design, FontId, LayoutId, Paper, TableStyle } from "./types";
 
 /* Neither brand font includes the naira sign, so every stack ends with one that does. */
@@ -32,6 +33,27 @@ export const papers: Record<Paper, { label: string; color: string }> = {
 };
 
 export const swatches = ["#0e5f56", "#1f3a68", "#7a2e3a", "#5b4a8a", "#b4531a", "#2f6b2f", "#a3341f", "#2b2f33"];
+
+/** Width of the coloured column in the Side column layout, in CSS pixels. */
+export const SIDE_COLUMN = 222;
+
+/**
+ * Print styles that colour whole pages: the paper, and the side column if there is one.
+ * The document itself only reaches as far as its content. Browsers do not draw gradients in page
+ * margins, so the column is continued there with margin boxes.
+ */
+export function printStyles(d: Design) {
+  const paper = papers[d.paper].color;
+  const tint = mix(d.accent, "#ffffff", 0.92);
+  const side = d.layout === "split";
+  const page = side ? `linear-gradient(to right, ${tint} ${SIDE_COLUMN}px, ${paper} ${SIDE_COLUMN}px)` : paper;
+  const strip = `{ content: ""; width: ${SIDE_COLUMN}px; background: ${tint}; }`;
+  return `@media print {
+    html { background: ${page} !important; }
+    body, .print-sheet, .print-sheet article { background: none !important; }
+  }
+  @page { background: ${paper}; ${side ? `@top-left ${strip} @bottom-left ${strip}` : ""} }`;
+}
 
 /** Puts a user's brand onto any design, keeping the layout choices. */
 export function withBrand(design: Design, brand: Brand): Design {

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, SearchInput, Select, Textarea } from "@/components/ui/field";
 import { Avatar, Badge, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
+import { auth } from "@/lib/api/auth";
 import { formatDate, now, timeAgo } from "@/lib/dates";
 import type { AdminUser, PlanId } from "@/lib/types";
 import { downloadCsv, plural, uid } from "@/lib/utils";
@@ -98,8 +99,10 @@ export function UsersView() {
               <Field label="Staff note" hint="Only admins can see this."><Textarea name="note" rows={3} defaultValue={u.note} /></Field>
               <Button type="submit" variant="secondary" size="sm">Save note</Button>
             </form>
-            {/* INTEGRATION: call your password reset endpoint here. */}
-            <Button variant="secondary" size="sm" onClick={() => { audit("Users", "Sent password reset", u.business); toast.success(`Reset link sent to ${u.email}`); }}><KeyRound /> Send password reset</Button>
+            <Button variant="secondary" size="sm" onClick={() => auth.requestPasswordReset(u.email).then(
+              () => { audit("Users", "Sent password reset", u.business); toast.success(`Reset link sent to ${u.email}`); },
+              (e: Error) => toast.error("The reset link was not sent", { description: e.message }),
+            )}><KeyRound /> Send password reset</Button>
           </div>
         )}
       </Modal>

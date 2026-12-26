@@ -2,7 +2,7 @@
 
 The UI for a quotation builder. Businesses create branded quotations from ready-made templates, send them to clients, and see when they are opened, questioned or signed. An admin console runs the platform behind it.
 
-This repository is the **front end only**. It runs on demo data in the browser until you connect a backend. **Before launch, work through [GO_LIVE.md](GO_LIVE.md).** It lists what must be done and what needs to be done.
+So far this repository holds the **UI**. The backend comes next and will be built here too, with Next.js. Until it exists, the UI runs on demo data in the browser. **Before launch, work through [GO_LIVE.md](GO_LIVE.md).** It lists what must be done and what needs to be done.
 
 "Proffer" is a placeholder name: change it in `src/lib/site.ts`, and replace the mark in `src/components/ui/misc.tsx` and `src/app/icon.svg`.
 
@@ -15,7 +15,7 @@ npm run dev        # http://localhost:3000
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` then `npm start` | Production build |
+| `npm run build` then `npm start` | Production build. Needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` to build a demo on purpose |
 | `npm run lint` | ESLint, including the React Compiler rules |
 | `npm run typecheck` | Generates route types, then runs TypeScript |
 
@@ -46,21 +46,6 @@ Every package was at its newest release when this was built, with one exception.
 
 Next.js ships its documentation inside the package, at `node_modules/next/dist/docs`. Read it before changing routing or caching, because this version differs from older tutorials.
 
-## How the UI was built, step by step
-
-1. **Scaffolded** with `create-next-app@latest`: TypeScript, Tailwind, ESLint, App Router and `src/`. Then updated the packages the scaffold had pinned to older versions.
-2. **Read the bundled docs** for Next.js, Base UI and dnd-kit. Three things shaped the code: Cache Components (see "Rendering rules"), the Tailwind Turbopack loader, and `retry` replacing `reset` in `error.tsx`.
-3. **Set the brand** in `src/app/globals.css` as Tailwind theme tokens. See "Brand".
-4. **Defined the data shapes** in `src/lib/types.ts`, then the arithmetic in `src/lib/money.ts`, so every screen computes totals the same way.
-5. **Built the data layer**: one `Api` interface with a demo version and an HTTP version, and a Zustand store on top. See "Connect your backend".
-6. **Wrote the demo content**: 11 templates with real wording and prices, plus sample clients, quotations and admin records. All names are invented.
-7. **Built the UI kit** in `src/components/ui`.
-8. **Built the document renderer**, `src/components/quote/document.tsx`. One component draws the quotation in the editor, thumbnails, client page and print.
-9. **Built the editor** in `src/features/editor`, shared by users (quotations) and admins (templates).
-10. **Built the user screens**, then the client page, landing page and sign-in pages.
-11. **Built the admin screens**.
-12. **Checked it in a browser**: every page on desktop and phone sizes for errors and overflow; the main journeys end to end (template, edit, send, accept, admin actions); and printed PDFs of each layout. This fixed several print and mobile problems, described where relevant below. These were scripted checks and are not included as a test suite.
-
 ## Brand
 
 | Role | Token | Value |
@@ -89,15 +74,17 @@ Green is the ink of account books. Canary and rose are the second and third shee
 - Optional items that the client can tick, with a live total
 - Templates by industry, previewed in the user's own brand, plus "Save as template"
 - Brand kit, with an offer to update existing drafts
-- Send by email, WhatsApp or link; reminders; conversation and activity for each quotation
-- Clients, catalogue, team, plans, notifications, help and support requests
+- Send by email, WhatsApp or link; renew expired quotations; conversation and activity for each quotation
+- Clients, catalogue, team, notifications, help and support requests
 
 **Client page** (`/q/[id]`, no account): accept with a typed or drawn signature, decline, ask a question, save a PDF, report
 
 **Admin side**
 - Overview, users (invite, suspend, change plan, notes), and template management with the full editor
-- Reported quotations, support inbox, payments and refunds, plan editing
+- Reported quotations, support inbox, payments, plan editing
 - Announcements that appear in the user app, platform settings, audit log
+
+**Built but hidden:** reminders, paid plans, refunds, and some platform settings (closed sign-ups, email confirmation, maintenance mode, trial length, support email). They have no server side yet. Turn each one on in `src/lib/features.ts` when it works.
 
 ## Structure
 
@@ -119,14 +106,28 @@ src/
   features/                One folder per area; pages only import from here
   lib/
     api/                   The backend connection
-    mock/                  Demo content
+    content/               Starter templates and plans, used by the landing page and the demo
+    mock/                  Demo records. Downloaded only when the site runs on demo data
+    features.ts            Switches for parts that wait for server code
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
 ```
 
-## Connect your backend
+## How quotations stay trustworthy
 
-1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL`. The UI then uses `src/lib/api/http.ts` instead of the demo data.
+- **Sent quotations keep their business details.** Sending stores a copy of the Brand kit in `quote.brand`. Later Brand kit edits change drafts only, until the owner chooses **Apply my brand** in the editor.
+- **Clients accept exactly what they saw.** `quote.revision` goes up with every change a client could see. An acceptance names the revision and total on screen. If either is out of date, the answer is 409 and the client is shown the new version.
+- **Only clients sign.** When the owner marks a quotation as accepted, it is stored with `mode: "manual"`, and the document says it was not signed by the client.
+- **Accepted quotations cannot be deleted**, only archived.
+- **Expired quotations need a new date** before they can be sent again.
+
+## How saving works
+
+Every change goes through `src/stores/app-store.ts`. It shows on screen at once, then saves. Changes to the same record are sent one after another, so a slow save cannot overwrite a newer one. If a save fails, only that record goes back. The editor also saves when the tab is hidden or closed, and the browser asks before closing while something is unsaved.
+
+## Connect the backend
+
+1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL`. For a backend inside this project, that is a path such as `/api`. The UI then uses `src/lib/api/http.ts` instead of the demo data.
 2. Match the `paths` in that file to your routes. If your field names differ from `types.ts`, convert them there, so the screens can keep using the same types.
 3. Search the project for `INTEGRATION:` to find the places that need your auth, payment or error-tracking calls.
 
@@ -157,6 +158,7 @@ Sign-in requests are in `src/lib/api/auth.ts`:
 | `POST /auth/sign-up` | `name`, `business`, `email`, `password` |
 | `POST /auth/sign-out` | None |
 | `POST /auth/forgot-password`, `POST /auth/resend-confirmation` | `email` |
+| `POST /auth/change-password` | `current`, `password`. Must check the current password |
 | `POST /auth/reset-password` | `token`, `password` |
 | `POST /auth/confirm-email` | `token` |
 | `GET /auth/invitations/:token` | Returns `Invitation` |
@@ -168,19 +170,20 @@ The client page uses two public routes:
 
 | Route | Purpose |
 | --- | --- |
-| `GET /public/quotations/:id` | Returns `PublicQuote`. Leave out `internalNote`. Return 404 if withdrawn |
-| `POST /public/quotations/:id/responses` | Takes a `ClientResponse` and returns the updated `Quote` |
+| `GET /public/quotations/:id` | Returns `PublicQuote`. `brand` is `quote.brand`, or the current Brand kit for a draft. Leave out `internalNote`. Return 404 if withdrawn |
+| `POST /public/quotations/:id/responses` | Takes a `ClientResponse` and returns the updated `Quote`. Return 409 if the `revision` or `total` of an acceptance is out of date |
 
-`PUT` creates records because the UI makes its own ids. If your backend assigns ids, change `save` in `http.ts`. Errors shown to users come from a `message` field in the JSON response.
+`PUT` creates records because the UI makes its own ids. If your backend assigns ids, change `save` in `http.ts`. A successful reply may be empty. Errors shown to users come from a `message` field in the JSON response.
 
 ### What the backend must do itself
 
 The UI shows these, but cannot enforce or perform them:
 
 - **Protect routes.** Nothing is guarded yet, and the account menu links to the admin console for convenience. Check the session in `src/proxy.ts` (the current name for middleware) and check roles on every API request.
-- **Use unguessable quotation ids**, since anyone with a client link can open it.
+- **Check ids.** The UI makes long random ones (`uid()` in `src/lib/utils.ts`), since anyone with a client link can open it. Refuse short ids, and ids that belong to another business.
 - **Send** emails, reminders and invitations. The Send window currently records the activity only, and the email subject and message are not stored. WhatsApp and Copy link work already.
-- **Recalculate totals**, assign quotation numbers, and refuse edits to accepted quotations.
+- **Recalculate totals**, assign quotation numbers, and refuse edits to and deletion of accepted quotations.
+- **Send password emails.** The admin's "Send password reset" uses the forgot-password route.
 - **Enforce** plan limits, suspensions, removed quotations and platform settings such as maintenance mode and closed sign-ups. Drawn signatures, WhatsApp, client questions and currencies already follow the platform settings in the UI.
 - **Write the audit log.** Then delete `src/features/admin/audit.ts` and its calls.
 - **Store uploads.** Logos, images and signatures are data URLs for now. Upload the file in `readImage()` (`src/lib/utils.ts`) and return its URL.
@@ -190,7 +193,7 @@ The UI shows these, but cannot enforce or perform them:
 
 - **Read `params` and `searchParams` inside `<Suspense>`.** Cache Components requires it. The existing pages show the pattern.
 - **Keep `DataGate` in the page, not the layout.** In a layout it hides pages from Next.js's instant-navigation checks, which then report errors in development.
-- **Pages stay mounted when you leave them.** Next.js hides recent pages instead of removing them, so form state survives. Reset it in the submit handler where a fresh form is expected.
+- **Pages stay mounted when you leave them.** Next.js hides recent pages instead of removing them, so form state survives. Reset it in the submit handler where a fresh form is expected. The editor is the exception: it starts afresh on each visit, so it cannot save an old copy.
 - **No `Date.now()` or random values while prerendering.** Demo data is created only in the browser for this reason.
 
 ## Extending it

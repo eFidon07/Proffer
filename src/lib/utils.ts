@@ -5,9 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function uid(prefix = "id") {
-  return `${prefix}_${crypto.randomUUID().slice(0, 8)}`;
+/** Random letters and digits, 5 bits each. Unlike `randomUUID`, this also works on plain http addresses. */
+export function randomCode(length: number) {
+  const bytes = crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes, (b) => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
 }
+
+/** 130 random bits. Client links contain the quotation id, so it must be impossible to guess. */
+export const uid = (prefix = "id") => `${prefix}_${randomCode(26)}`;
 
 export function initials(name: string) {
   return name

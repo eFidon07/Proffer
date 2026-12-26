@@ -8,6 +8,7 @@ import { Field, Input, NumberInput, Textarea } from "@/components/ui/field";
 import { Badge, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
 import { formatDate } from "@/lib/dates";
+import { features } from "@/lib/features";
 import { formatMoney } from "@/lib/money";
 import type { Payment, Plan } from "@/lib/types";
 import { plural } from "@/lib/utils";
@@ -51,8 +52,8 @@ export function BillingView() {
                   <Td><Badge tone={state[p.status].tone}>{state[p.status].label}</Badge></Td>
                   <Td className="tabular text-right font-medium">{formatMoney(p.amount)}</Td>
                   <Td className="w-24 text-right">
-                    {p.status === "paid" && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back to the original payment method. This cannot be undone.", action: "Refund payment", danger: true, run: () => void settle(p, "refunded", "Refunded payment") })}>Refund</Button>}
-                    {p.status === "failed" && <Button variant="ghost" size="sm" aria-label={`Retry ${p.id}`} onClick={() => void settle(p, "paid", "Retried payment")}>Retry</Button>}
+                    {features.refunds && p.status === "paid" && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back to the original payment method. This cannot be undone.", action: "Refund payment", danger: true, run: () => void settle(p, "refunded", "Refunded payment") })}>Refund</Button>}
+                    {features.refunds && p.status === "failed" && <Button variant="ghost" size="sm" aria-label={`Retry ${p.id}`} onClick={() => void settle(p, "paid", "Retried payment")}>Retry</Button>}
                   </Td>
                 </tr>
               ))}

@@ -3,9 +3,11 @@
 import { create } from "zustand";
 import { toast } from "sonner";
 import { api, type Scope } from "@/lib/api";
+import { isLeaving } from "@/lib/leaving";
 import type { CollectionName, Collections, Database, RecordName, Records } from "@/lib/types";
 
 type Data = Database;
+type Item = { id: string };
 
 interface AppState {
   data: Data;
@@ -18,24 +20,62 @@ interface AppState {
   setRecord: <K extends RecordName>(name: K, value: Records[K]) => Promise<boolean>;
 }
 
-let pending = 0;
+/** Changes to one item or record that are still being saved. */
+interface Queue {
+  /** What the server is known to hold. Failed changes go back to this. */
+  saved: unknown;
+  last: Promise<unknown>;
+  waiting: number;
+}
+const queues = new Map<string, Queue>();
+let writes = 0;
+let refreshedAt = 0;
+
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
 export const useApp = create<AppState>()((set, get) => {
-  async function commit(name: keyof Data, next: unknown, send: () => Promise<void>) {
-    const before = get().data[name];
-    set((s) => ({ data: { ...s.data, [name]: next } }));
-    pending++;
+  /**
+   * Shows a change at once, then saves it. Changes to the same item are sent one after another, so a
+   * slow save can never overwrite a newer one. A failure undoes that item only.
+   */
+  async function commit<V>(key: string, value: V, read: () => V, show: (v: V) => void, send: () => Promise<void>) {
+    const queue: Queue = queues.get(key) ?? { saved: read(), last: Promise.resolve(), waiting: 0 };
+    queues.set(key, queue);
+    queue.waiting++;
+    writes++;
+    show(value);
+    // A closing page has no time to wait for its turn.
+    const job = isLeaving() || queue.waiting === 1 ? send() : queue.last.then(send);
+    queue.last = job.catch(() => undefined);
     try {
-      await send();
+      await job;
+      queue.saved = value;
       return true;
     } catch (e) {
-      set((s) => ({ data: { ...s.data, [name]: before } }));
+      // If a newer change is already on screen, leave it: it has its own save.
+      if (read() === value) show(queue.saved as V);
       toast.error("Your change was not saved", { description: message(e) });
       return false;
     } finally {
-      pending--;
+      if (--queue.waiting === 0) queues.delete(key);
     }
+  }
+
+  function commitItem(collection: CollectionName, id: string, value: Item | undefined, send: () => Promise<void>) {
+    const list = () => get().data[collection] as Item[];
+    const place = Math.max(0, list().findIndex((x) => x.id === id));
+    return commit<Item | undefined>(
+      `${collection}/${id}`,
+      value,
+      () => list().find((x) => x.id === id),
+      (v) => {
+        const now = list();
+        const exists = now.some((x) => x.id === id);
+        const next = !v ? now.filter((x) => x.id !== id) : exists ? now.map((x) => (x.id === id ? v : x)) : now.toSpliced(place, 0, v);
+        set((s) => ({ data: { ...s.data, [collection]: next } }));
+      },
+      send,
+    );
   }
 
   return {
@@ -45,32 +85,34 @@ export const useApp = create<AppState>()((set, get) => {
     error: "",
 
     async load(scope, { silent = false } = {}) {
-      if (silent && (pending > 0 || get().status[scope] !== "ready")) return;
-      if (!silent) set((s) => ({ status: { ...s.status, [scope]: "loading" }, error: "" }));
+      if (silent) {
+        // Returning to a tab fires two browser events. One refresh is enough.
+        if (queues.size > 0 || get().status[scope] !== "ready" || Date.now() - refreshedAt < 2000) return;
+        refreshedAt = Date.now();
+      } else set((s) => ({ status: { ...s.status, [scope]: "loading" }, error: "" }));
+      const before = writes;
       try {
         const loaded = await api.load(scope);
-        if (silent && pending > 0) return;
+        // Something was saved in the meantime, so this answer may already be out of date.
+        if (silent && writes !== before) return;
         set((s) => ({ data: { ...s.data, ...loaded }, status: { ...s.status, [scope]: "ready" } }));
       } catch (e) {
         if (!silent) set((s) => ({ status: { ...s.status, [scope]: "error" }, error: message(e) }));
       }
     },
 
-    put(collection, item) {
-      const list = get().data[collection] as { id: string }[];
-      const exists = list.some((x) => x.id === item.id);
-      const next = exists ? list.map((x) => (x.id === item.id ? item : x)) : [item, ...list];
-      return commit(collection, next, () => api.save(collection, item));
-    },
+    put: (collection, item) => commitItem(collection, item.id, item, () => api.save(collection, item)),
 
-    remove(collection, id) {
-      const list = get().data[collection] as { id: string }[];
-      return commit(collection, list.filter((x) => x.id !== id), () => api.remove(collection, id));
-    },
+    remove: (collection, id) => commitItem(collection, id, undefined, () => api.remove(collection, id)),
 
-    setRecord(name, value) {
-      return commit(name, value, () => api.saveRecord(name, value));
-    },
+    setRecord: (name, value) =>
+      commit(
+        name,
+        value,
+        () => get().data[name] as typeof value,
+        (v) => set((s) => ({ data: { ...s.data, [name]: v } })),
+        () => api.saveRecord(name, value),
+      ),
   };
 });
 

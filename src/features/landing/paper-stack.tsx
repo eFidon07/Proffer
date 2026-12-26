@@ -2,7 +2,7 @@
 
 import { Sheet } from "@/components/quote/sheet";
 import { sampleMeta } from "@/features/templates/sample";
-import { seedTemplates } from "@/lib/mock/templates";
+import { seedTemplates } from "@/lib/content/templates";
 import { cn } from "@/lib/utils";
 
 const template = seedTemplates().find((t) => t.id === "tpl_web")!;

@@ -10,10 +10,11 @@ import { Badge, PageHeader, Section } from "@/components/ui/misc";
 import { Modal } from "@/components/ui/overlay";
 import { now, timeAgoInline } from "@/lib/dates";
 import type { Ticket } from "@/lib/types";
+import { randomCode } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
 
 const faqs = [
-  ["How do I put my logo on a quotation?", "Open Brand kit and upload it once. It appears on every quotation and template straight away."],
+  ["How do I put my logo on a quotation?", "Open Brand kit and upload it once. It appears on every template, draft and new quotation. To update one you have already sent, open it in the editor and choose Design, then Apply my brand."],
   ["Can a client accept without an account?", "Yes. They open the link, choose any optional items, and sign by typing or drawing their name."],
   ["What happens when I edit a quotation I have already sent?", "The same link shows the new version. The activity list records that you edited it after sending."],
   ["How do I save a PDF?", "Open the quotation, choose More actions, then Print or save PDF. Pick “Save as PDF” in the print window."],
@@ -64,7 +65,7 @@ export function HelpView() {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const t: Ticket = {
-              id: `TK-${Date.now().toString().slice(-5)}`,
+              id: `TK-${randomCode(10).toUpperCase()}`,
               subject: String(f.get("subject")), category: f.get("category") as Ticket["category"], priority: "normal", status: "open",
               userName: settings.fullName, userEmail: settings.email, createdAt: now(),
               messages: [{ id: "1", from: "user", author: settings.fullName, text: String(f.get("text")), at: now() }],

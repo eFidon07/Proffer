@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Bell, Check, Copy, Eye, FilePlus2, LayoutTemplate, MessageSquare, MoreHorizontal, Pencil, Printer, Send, Trash2, X, type LucideIcon,
+  Archive, ArchiveRestore, Bell, Check, Copy, Eye, FilePlus2, LayoutTemplate, MessageSquare, MoreHorizontal, Pencil, Printer, Send, Trash2, X, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { EmptyState, PageHeader, Section, StatusBadge } from "@/components/ui/misc";
 import { Menu, MenuItem, MenuSeparator, Modal, useConfirm } from "@/components/ui/overlay";
 import { daysUntil, formatDate, formatDateTime, now } from "@/lib/dates";
+import { features } from "@/lib/features";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import { activity, duplicateQuote, markSent, saveAsTemplate } from "@/lib/quotes";
 import type { ActivityKind, Quote } from "@/lib/types";
@@ -31,7 +32,8 @@ export function QuoteView({ id }: { id: string }) {
 }
 
 function Detail({ q }: { q: Quote }) {
-  const brand = useData("brand");
+  const kit = useData("brand");
+  const brand = q.brand ?? kit;
   const { put, remove } = useApp.getState();
   const router = useRouter();
   const { ask, dialog } = useConfirm();
@@ -49,7 +51,8 @@ function Detail({ q }: { q: Quote }) {
     put("quotes", {
       ...q,
       status: to,
-      acceptance: to === "accepted" ? { name: q.client.name || q.client.company, at: now(), mode: "typed" } : undefined,
+      // The business is recording this, so it must never look like the client's own signature.
+      acceptance: to === "accepted" ? { name: brand.businessName, at: now(), mode: "manual" } : undefined,
       activity: [activity(to, `Marked as ${to} by you`), ...q.activity],
       updatedAt: now(),
     });
@@ -62,26 +65,37 @@ function Detail({ q }: { q: Quote }) {
         actions={
           <>
             {open && <ButtonLink variant="secondary" href={`/quotes/${q.id}/edit`}><Pencil /> Edit</ButtonLink>}
-            {waiting ? (
+            {waiting && features.reminders ? (
               <Button onClick={() => void markSent(q, `Reminder sent to ${q.client.email || "the client"}`).then((ok) => ok && toast.success("Reminder sent"))}><Bell /> Send reminder</Button>
             ) : open ? (
-              <Button onClick={() => setSending(true)}><Send /> Send</Button>
+              <Button onClick={() => setSending(true)}><Send /> {waiting ? "Send again" : "Send"}</Button>
             ) : null}
             <Menu trigger={<Button variant="secondary" className="px-3" aria-label="More actions"><MoreHorizontal /></Button>}>
               <MenuItem href={`/q/${q.id}?preview=1`} target="_blank"><Eye /> Open client view</MenuItem>
               <MenuItem href={`/q/${q.id}?preview=1&print=1`} target="_blank"><Printer /> Print or save PDF</MenuItem>
-              {waiting && <MenuItem onClick={() => setSending(true)}><Send /> Send again</MenuItem>}
+              {waiting && features.reminders && <MenuItem onClick={() => setSending(true)}><Send /> Send again</MenuItem>}
               <MenuItem onClick={() => router.push(`/quotes/${duplicateQuote(q).id}/edit`)}><Copy /> Duplicate</MenuItem>
               <MenuItem onClick={() => { setName(q.title); setNaming(true); }}><LayoutTemplate /> Save as template</MenuItem>
               {open && status !== "draft" && (
                 <>
                   <MenuSeparator />
-                  <MenuItem onClick={() => void close("accepted")}><Check /> Mark as accepted</MenuItem>
+                  <MenuItem
+                    onClick={() => ask({
+                      title: `Mark ${q.number} as accepted?`,
+                      body: "Use this when your client agreed some other way, such as by phone. The quotation will say that you marked it, not that they signed. It is then locked for good.",
+                      action: "Mark as accepted",
+                      run: () => void close("accepted"),
+                    })}
+                  ><Check /> Mark as accepted</MenuItem>
                   <MenuItem onClick={() => void close("declined")}><X /> Mark as declined</MenuItem>
                 </>
               )}
               <MenuSeparator />
-              <MenuItem
+              <MenuItem onClick={() => void put("quotes", { ...q, archived: !q.archived }).then((ok) => ok && toast.success(q.archived ? "Restored" : "Archived"))}>
+                {q.archived ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}
+              </MenuItem>
+              {/* Accepted quotations are a record of what was agreed, so they can be archived but not deleted. */}
+              {status !== "accepted" && <MenuItem
                 danger
                 onClick={() =>
                   ask({
@@ -93,7 +107,7 @@ function Detail({ q }: { q: Quote }) {
                 }
               >
                 <Trash2 /> Delete
-              </MenuItem>
+              </MenuItem>}
             </Menu>
           </>
         }

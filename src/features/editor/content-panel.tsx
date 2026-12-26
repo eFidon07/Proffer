@@ -25,6 +25,9 @@ const kinds: Record<BlockType, { label: string; icon: typeof List; hint: string 
   pagebreak: { label: "Page break", icon: SeparatorHorizontal, hint: "Start a new page in print" },
 };
 
+/** These always show the same items and total, so a second one would only repeat the first. */
+const onlyOnce: BlockType[] = ["items", "totals"];
+
 function newBlock(type: BlockType): Block {
   const base: Block = { id: uid("block"), type, title: kinds[type].label, hidden: false };
   switch (type) {
@@ -95,7 +98,7 @@ export function ContentPanel({
                       <MenuItem disabled={i === 0} onClick={() => shift(i, -1)}><ArrowUp /> Move up</MenuItem>
                       <MenuItem disabled={i === draft.blocks.length - 1} onClick={() => shift(i, 1)}><ArrowDown /> Move down</MenuItem>
                       <MenuItem onClick={() => patchBlock(b.id, { hidden: !b.hidden })}>{b.hidden ? <><Eye /> Show</> : <><EyeOff /> Hide</>}</MenuItem>
-                      <MenuItem onClick={() => setBlocks((bs) => bs.toSpliced(i + 1, 0, { ...structuredClone(b), id: uid("block") }))}><Copy /> Duplicate</MenuItem>
+                      <MenuItem disabled={onlyOnce.includes(b.type)} onClick={() => setBlocks((bs) => bs.toSpliced(i + 1, 0, { ...structuredClone(b), id: uid("block") }))}><Copy /> Duplicate</MenuItem>
                       <MenuSeparator />
                       <MenuItem danger onClick={() => setBlocks((bs) => bs.filter((x) => x.id !== b.id))}><Trash2 /> Delete section</MenuItem>
                     </Menu>
@@ -119,6 +122,7 @@ export function ContentPanel({
             return (
               <MenuItem
                 key={type}
+                disabled={onlyOnce.includes(type) && draft.blocks.some((b) => b.type === type)}
                 onClick={() => {
                   const b = newBlock(type);
                   setBlocks((bs) => [...bs, b]);

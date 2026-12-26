@@ -2,11 +2,12 @@ import type { Activity, Database, Quote } from "../types";
 import { seedDatabase } from "../mock/seed";
 import { now } from "../dates";
 import { uid } from "../utils";
-import { statusOf } from "../money";
+import { statusOf, totals } from "../money";
 import { scopes, type Api } from "./types";
 
 /** A pretend backend kept in localStorage, so the whole UI can be used before integration. */
-const KEY = "proffer-demo-v1";
+const KEY = "proffer-demo-v2";
+const OLD_KEY = "proffer-demo-v1";
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 let memory: Database | null = null;
@@ -20,6 +21,11 @@ function read(): Database {
   }
   if (!memory) {
     memory = seedDatabase();
+    try {
+      localStorage.removeItem(OLD_KEY);
+    } catch {
+      /* storage blocked */
+    }
     write(memory);
   }
   return memory;
@@ -65,6 +71,8 @@ export const mockApi: Api = {
     const db = read();
     const list = db[collection] as { id: string }[];
     const at = list.findIndex((x) => x.id === id);
+    if (collection === "quotes" && db.quotes[at]?.status === "accepted")
+      throw new Error("Accepted quotations are kept as a record. Archive it instead.");
     if (at >= 0) list.splice(at, 1);
     write(db);
     await wait(150);
@@ -82,7 +90,7 @@ export const mockApi: Api = {
     const db = read();
     const quote = db.quotes.find((q) => q.id === id);
     if (!quote) return null;
-    return { quote: { ...quote, internalNote: "" }, brand: db.brand, platform: db.platform };
+    return { quote: { ...quote, internalNote: "" }, brand: quote.brand ?? db.brand, platform: db.platform };
   },
 
   async respond(id, r) {
@@ -112,14 +120,18 @@ export const mockApi: Api = {
           notify(`${who} opened ${q.number}`);
         }
         break;
-      case "accept":
+      case "accept": {
         open();
-        q.items = q.items.map((i) => (i.optional ? { ...i, selected: r.optionalItemIds.includes(i.id) } : i));
+        const items = q.items.map((i) => (i.optional ? { ...i, selected: r.optionalItemIds.includes(i.id) } : i));
+        if (r.revision !== q.revision || r.total !== totals({ ...q, items }).total)
+          throw Object.assign(new Error("This quotation changed while you were reading it."), { status: 409 });
+        q.items = items;
         q.status = "accepted";
         q.acceptance = { name: r.name, at: now(), mode: r.mode, signature: r.signature };
         log("accepted", `${r.name} accepted and signed`);
         notify(`${r.name} accepted ${q.number}`);
         break;
+      }
       case "decline":
         open();
         q.status = "declined";

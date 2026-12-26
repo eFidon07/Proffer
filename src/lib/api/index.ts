@@ -1,6 +1,19 @@
 import { httpApi } from "./http";
-import { mockApi } from "./mock";
+import type { Api } from "./types";
 
 export const isDemo = !process.env.NEXT_PUBLIC_API_URL;
-export const api = isDemo ? mockApi : httpApi;
+
+/** Loaded only when needed, so visitors to the live site never download the demo data. */
+const demo = () => import("./mock").then((m) => m.mockApi);
+
+const demoApi: Api = {
+  load: async (scope) => (await demo()).load(scope),
+  save: async (collection, item) => (await demo()).save(collection, item),
+  remove: async (collection, id) => (await demo()).remove(collection, id),
+  saveRecord: async (name, value) => (await demo()).saveRecord(name, value),
+  publicQuote: async (id) => (await demo()).publicQuote(id),
+  respond: async (id, response) => (await demo()).respond(id, response),
+};
+
+export const api: Api = process.env.NEXT_PUBLIC_API_URL ? httpApi : demoApi;
 export * from "./types";

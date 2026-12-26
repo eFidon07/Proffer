@@ -32,6 +32,7 @@ function QuoteEditor({ id }: { id: string }) {
   const brand = useData("brand");
   const catalogue = useData("catalogue");
   const [sending, setSending] = useState(false);
+  const [renewed, setRenewed] = useState(0);
 
   if (!quote) return <EmptyState title="This quotation no longer exists" body="It may have been deleted." action={<ButtonLink href="/quotes">All quotations</ButtonLink>} />;
 
@@ -53,8 +54,10 @@ function QuoteEditor({ id }: { id: string }) {
   return (
     <>
       <Editor<Quote>
+        key={renewed}
         initial={quote}
         brand={brand}
+        sentBrand={quote.brand}
         catalogue={catalogue}
         canUseBrand
         backHref={`/quotes/${id}`}
@@ -75,6 +78,7 @@ function QuoteEditor({ id }: { id: string }) {
             items: d.items, blocks: d.blocks, design: d.design,
             number: d.number, issueDate: d.issueDate, validUntil: d.validUntil,
             clientId: d.clientId, client: d.client, internalNote: d.internalNote,
+            brand: d.brand ?? latest.brand, revision: latest.revision + 1,
             activity: edited ? [activity("edited", "Edited after sending"), ...latest.activity] : latest.activity,
             updatedAt: now(),
           });
@@ -82,12 +86,12 @@ function QuoteEditor({ id }: { id: string }) {
         details={(d, update) => <DetailsPanel draft={d} update={update} />}
         actions={(flush) => (
           <>
-            <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => void flush().then(() => window.open(`/q/${id}?preview=1`, "_blank"))}><Eye /> Client view</Button>
-            <Button onClick={() => void flush().then(() => setSending(true))}><Send /> Send</Button>
+            <Button variant="secondary" className="hidden sm:inline-flex" onClick={() => void flush().then((ok) => ok && window.open(`/q/${id}?preview=1`, "_blank"))}><Eye /> Client view</Button>
+            <Button onClick={() => void flush().then((ok) => ok && setSending(true))}><Send /> Send</Button>
           </>
         )}
       />
-      <SendDialog quote={quote} open={sending} onOpenChange={setSending} />
+      <SendDialog quote={quote} open={sending} onOpenChange={setSending} onRenewed={() => setRenewed((n) => n + 1)} />
     </>
   );
 }

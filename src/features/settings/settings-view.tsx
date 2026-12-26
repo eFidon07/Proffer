@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, NumberInput, Select } from "@/components/ui/field";
 import { Badge, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
 import { useConfirm } from "@/components/ui/overlay";
+import { auth } from "@/lib/api/auth";
+import { features } from "@/lib/features";
 import { currencies, formatMoney } from "@/lib/money";
 import type { CurrencyCode, Settings, TeamMember } from "@/lib/types";
 import { cn, uid } from "@/lib/utils";
@@ -73,8 +75,8 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
               <Switch key={k} label={label} hint={hint || undefined} checked={s.notify[k]} onChange={(v) => set({ notify: { ...s.notify, [k]: v } })} />
             ))}
           </div>
-          <h2 className="mt-9 mb-3 font-serif text-[17px]">Client reminders</h2>
-          <div className="max-w-2xl">
+          {features.reminders && <div className="max-w-2xl">
+            <h2 className="mt-9 mb-3 font-serif text-[17px]">Client reminders</h2>
             <Switch label="Remind clients who have not replied" hint="A short email with a link back to the quotation" checked={s.reminders.enabled} onChange={(enabled) => set({ reminders: { ...s.reminders, enabled } })} />
             {s.reminders.enabled && (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -82,7 +84,7 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
                 <Field label="Days before it expires"><NumberInput value={s.reminders.beforeExpiryDays} onValue={(beforeExpiryDays) => set({ reminders: { ...s.reminders, beforeExpiryDays } })} /></Field>
               </div>
             )}
-          </div>
+          </div>}
         </TabPanel>
 
         <TabPanel value="team"><TeamPanel /></TabPanel>
@@ -105,24 +107,34 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
 
 function PasswordForm() {
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <form
       className="mt-10 grid max-w-2xl gap-4 sm:grid-cols-2"
       onSubmit={(e) => {
         e.preventDefault();
-        const f = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        const f = new FormData(form);
         if (f.get("next") !== f.get("again")) return setError("The two new passwords do not match.");
         setError("");
-        e.currentTarget.reset();
-        // INTEGRATION: send the current and new password to your auth endpoint.
-        toast.success("Password changed");
+        setBusy(true);
+        auth
+          .changePassword({ current: String(f.get("current")), password: String(f.get("next")) })
+          .then(
+            () => {
+              form.reset();
+              toast.success("Password changed");
+            },
+            (err: Error) => toast.error("Your password was not changed", { description: err.message }),
+          )
+          .finally(() => setBusy(false));
       }}
     >
       <h2 className="font-serif text-[17px] sm:col-span-2">Password</h2>
       <Field label="Current password" className="sm:col-span-2"><Input name="current" type="password" required autoComplete="current-password" /></Field>
       <Field label="New password"><Input name="next" type="password" required minLength={8} autoComplete="new-password" /></Field>
       <Field label="Repeat new password" error={error}><Input name="again" type="password" required minLength={8} autoComplete="new-password" /></Field>
-      <div className="sm:col-span-2"><Button type="submit" variant="secondary">Change password</Button></div>
+      <div className="sm:col-span-2"><Button type="submit" variant="secondary" disabled={busy}>Change password</Button></div>
     </form>
   );
 }
@@ -151,7 +163,7 @@ function TeamPanel() {
         <Button type="submit" disabled={full}><UserPlus /> Invite</Button>
       </form>
       <p className="mb-5 text-sm text-muted">
-        {team.length} of {plan?.seats} seats used. {full ? "Move to a larger plan to invite more people." : "Editors can create and send quotations. Viewers can only read them."}
+        {team.length} of {plan?.seats} seats used. {full ? (features.paidPlans ? "Move to a larger plan to invite more people." : "All seats on your plan are in use.") : "Editors can create and send quotations. Viewers can only read them."}
       </p>
       <Table>
         <thead><tr><Th>Person</Th><Th>Role</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
@@ -177,14 +189,14 @@ function TeamPanel() {
 }
 
 function PlanPanel() {
-  const plans = useData("plans");
   const settings = useData("settings");
+  const plans = useData("plans").filter((p) => features.paidPlans || p.id === settings.plan);
   const { setRecord } = useApp.getState();
   const { ask, dialog } = useConfirm();
   const current = plans.find((p) => p.id === settings.plan);
   return (
     <>
-      <div className="grid border-y border-line md:grid-cols-3 md:divide-x md:divide-line">
+      <div className={cn("grid border-y border-line", plans.length > 1 ? "md:grid-cols-3 md:divide-x md:divide-line" : "max-w-md")}>
         {plans.map((p) => {
           const on = p.id === settings.plan;
           return (
@@ -197,7 +209,7 @@ function PlanPanel() {
                 <Feature>{p.seats === 1 ? "One person" : `Up to ${p.seats} people`}</Feature>
                 {p.features.map((f) => <Feature key={f}>{f}</Feature>)}
               </ul>
-              <Button
+              {features.paidPlans && <Button
                 className="mt-auto"
                 variant={p.price > (current?.price ?? 0) ? "primary" : "secondary"}
                 disabled={on}
@@ -210,7 +222,7 @@ function PlanPanel() {
                 })}
               >
                 {on ? "Current plan" : `Choose ${p.name}`}
-              </Button>
+              </Button>}
             </div>
           );
         })}

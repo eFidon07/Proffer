@@ -55,6 +55,7 @@ export function createQuote(template: Template, opts: { client?: Client; title?:
     views: 0,
     activity: [activity("created", `Created from “${template.name}”`)],
     messages: [],
+    revision: 1,
     internalNote: "",
     archived: false,
     createdAt: now(),
@@ -78,6 +79,8 @@ export function duplicateQuote(q: Quote) {
     views: 0,
     activity: [activity("created", `Copied from ${q.number}`)],
     messages: [],
+    brand: undefined,
+    revision: 1,
     acceptance: undefined,
     declineReason: undefined,
     archived: false,
@@ -88,13 +91,17 @@ export function duplicateQuote(q: Quote) {
   return copy;
 }
 
-export function markSent(q: Quote, how: string) {
+/** Records that a quotation was sent. Pass `validUntil` to renew one that has expired. */
+export function markSent(q: Quote, how: string, validUntil?: string) {
   const { data, put } = useApp.getState();
   const latest = data.quotes.find((x) => x.id === q.id) ?? q;
+  const first = latest.status === "draft" || !!validUntil;
   return put("quotes", {
     ...latest,
-    status: latest.status === "draft" || latest.status === "expired" ? "sent" : latest.status,
-    activity: [activity(latest.status === "draft" ? "sent" : "reminder", how), ...latest.activity],
+    status: first ? "sent" : latest.status,
+    ...(validUntil && { validUntil, revision: latest.revision + 1 }),
+    brand: latest.brand ?? data.brand,
+    activity: [activity(first ? "sent" : "reminder", how), ...latest.activity],
     updatedAt: now(),
   });
 }

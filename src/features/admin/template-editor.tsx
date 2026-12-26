@@ -54,7 +54,7 @@ function TemplateEditor({ id }: { id: string }) {
           updatedAt: now(),
         });
       }}
-      actions={(flush) => <Button variant={t.published ? "secondary" : "primary"} onClick={() => void flush().then(toggle)}>{t.published ? "Hide from library" : "Publish"}</Button>}
+      actions={(flush) => <Button variant={t.published ? "secondary" : "primary"} onClick={() => void flush().then((ok) => (ok ? toggle() : undefined))}>{t.published ? "Hide from library" : "Publish"}</Button>}
       details={(d, update) => (
         <div className="divide-y divide-line">
           <div className="space-y-4 p-5">

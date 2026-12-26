@@ -1,11 +1,11 @@
-import type { Brand, CollectionName, Collections, Database, Message, Platform, Quote, RecordName, Records } from "../types";
+import type { Brand, CollectionName, Collections, Database, Platform, Quote, RecordName, Records } from "../types";
 
 export type Scope = "app" | "admin";
 
 /** What each side of the product loads on entry. */
 export const scopes: Record<Scope, (keyof Database)[]> = {
   app: ["quotes", "clients", "catalogue", "templates", "team", "notices", "tickets", "announcements", "plans", "brand", "settings", "platform"],
-  admin: ["templates", "users", "payments", "reports", "tickets", "audit", "announcements", "plans", "platform", "brand", "metrics"],
+  admin: ["templates", "users", "payments", "reports", "tickets", "audit", "announcements", "plans", "platform", "metrics"],
 };
 
 export interface PublicQuote {
@@ -16,7 +16,9 @@ export interface PublicQuote {
 
 export type ClientResponse =
   | { kind: "viewed" }
-  | { kind: "accept"; name: string; mode: "typed" | "drawn"; signature?: string; optionalItemIds: string[] }
+  | { kind: "accept"; name: string; mode: "typed" | "drawn"; signature?: string; optionalItemIds: string[];
+      /** What the client had on screen. Answer 409 if the quotation has changed since. */
+      revision: number; total: number }
   | { kind: "decline"; reason: string }
   | { kind: "message"; text: string }
   | { kind: "report"; reason: string; detail: string };
@@ -31,5 +33,3 @@ export interface Api {
   publicQuote(id: string): Promise<PublicQuote | null>;
   respond(id: string, response: ClientResponse): Promise<Quote>;
 }
-
-export type { Message };

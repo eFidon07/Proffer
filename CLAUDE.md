@@ -2,11 +2,12 @@
 
 # Proffer
 
-Front end for a quotation builder: user app, client signing page and admin console. The owner has a separate backend and does the integration. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
+Quotation builder: user app, client signing page and admin console. The UI is done and runs on demo data. The backend will be built in this project with Next.js. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
 
 ## Commands
 
 - `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`
+- `npm run build` needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` for a demo build.
 - Run lint, typecheck and build before calling work finished. There is no test suite yet.
 
 ## Rules for this project
@@ -18,9 +19,11 @@ Front end for a quotation builder: user app, client signing page and admin conso
 - Calculate totals only with `src/lib/money.ts`.
 - `src/components/quote/document.tsx` draws the editor, thumbnails, client page and print. After changing it, check all five layouts on a phone width and as a PDF.
 - Read `params` and `searchParams` inside `<Suspense>`. Keep `DataGate` in pages, not layouts.
+- Hide UI whose server side does not exist behind `src/lib/features.ts`.
+- Bump `quote.revision` whenever something the client can see changes.
 - Tick off or update items in `GO_LIVE.md` when work changes them.
 
 ## Next up
 
 1. `src/proxy.ts` to protect `/admin` and the user routes. Ask the owner for the session cookie name (or whether it uses tokens) and how admins are identified.
-2. Match `http.ts` and `auth.ts` to the real backend routes.
+2. Build the backend routes that `http.ts` and `auth.ts` call. The README lists them.

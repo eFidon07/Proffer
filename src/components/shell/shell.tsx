@@ -14,7 +14,6 @@ import { Avatar, Logo } from "@/components/ui/misc";
 import { Menu, MenuItem, MenuSeparator, Popover } from "@/components/ui/overlay";
 import { isDemo } from "@/lib/api";
 import { auth } from "@/lib/api/auth";
-import { resetDemo } from "@/lib/api/mock";
 import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { useApp } from "@/stores/app-store";
@@ -182,7 +181,7 @@ function UserMenu({ side }: { side: Side }) {
       {side === "app" && <MenuItem href="/settings"><Settings /> Settings</MenuItem>}
       {/* Show this only to admins once your session is connected. */}
       <MenuItem href={side === "app" ? "/admin" : "/dashboard"}><ShieldCheck /> {side === "app" ? "Admin console" : "Switch to user app"}</MenuItem>
-      {isDemo && <MenuItem onClick={() => { resetDemo(); window.location.reload(); }}><RotateCcw /> Reset demo data</MenuItem>}
+      {isDemo && <MenuItem onClick={() => void import("@/lib/api/mock").then((m) => { m.resetDemo(); window.location.reload(); })}><RotateCcw /> Reset demo data</MenuItem>}
       <MenuSeparator />
       <MenuItem onClick={() => void signOut(side)}><LogOut /> Sign out</MenuItem>
     </Menu>

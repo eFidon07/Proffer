@@ -6,24 +6,26 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Segmented, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/overlay";
-import { formatDate } from "@/lib/dates";
-import { formatMoney, totals } from "@/lib/money";
+import { dayFromNow, formatDate } from "@/lib/dates";
+import { formatMoney, statusOf, totals } from "@/lib/money";
 import { markSent, shareUrl } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import { useData } from "@/stores/app-store";
 
 type Channel = "email" | "whatsapp" | "link";
 
-export function SendDialog({ quote, open, onOpenChange }: { quote: Quote; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function SendDialog({ quote, open, onOpenChange, onRenewed }: { quote: Quote; open: boolean; onOpenChange: (o: boolean) => void; onRenewed?: () => void }) {
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={`Send ${quote.number}`} description={`${quote.title}, ${formatMoney(totals(quote).total, quote.currency)}`}>
-      <SendForm quote={quote} done={() => onOpenChange(false)} />
+      <SendForm quote={quote} done={() => onOpenChange(false)} onRenewed={onRenewed} />
     </Modal>
   );
 }
 
-function SendForm({ quote: q, done }: { quote: Quote; done: () => void }) {
-  const brand = useData("brand");
+function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => void; onRenewed?: () => void }) {
+  const kit = useData("brand");
+  const brand = q.brand ?? kit;
+  const { validityDays } = useData("settings");
   const platform = useData("platform");
   const url = shareUrl(q.id);
   const first = q.client.name.split(" ")[0];
@@ -31,13 +33,20 @@ function SendForm({ quote: q, done }: { quote: Quote; done: () => void }) {
   const [to, setTo] = useState(q.client.email);
   const [phone, setPhone] = useState(q.client.phone);
   const [subject, setSubject] = useState(`Quotation ${q.number}: ${q.title}`);
-  const [text, setText] = useState(
-    `Hello${first ? ` ${first}` : ""},\n\nHere is our quotation for ${q.title}. You can read it, ask questions and accept it online. It is valid until ${formatDate(q.validUntil, "long")}.\n\n${brand.businessName}`,
-  );
+  // An expired quotation cannot be accepted, so it needs a new date before it goes out again.
+  const [expired] = useState(statusOf(q) === "expired");
+  const [validUntil, setValidUntil] = useState(expired ? dayFromNow(validityDays) : q.validUntil);
+  const [typed, setTyped] = useState<string | null>(null);
+  const text =
+    typed ??
+    `Hello${first ? ` ${first}` : ""},\n\nHere is our quotation for ${q.title}. You can read it, ask questions and accept it online. It is valid until ${formatDate(validUntil, "long")}.\n\n${brand.businessName}`;
   const digits = phone.replace(/\D/g, "");
 
   async function send(how: string, ok: string) {
-    if (await markSent(q, how)) toast.success(ok);
+    if (await markSent(q, how, expired ? validUntil : undefined)) {
+      toast.success(ok);
+      if (expired) onRenewed?.();
+    }
     done();
   }
 
@@ -58,13 +67,19 @@ function SendForm({ quote: q, done }: { quote: Quote; done: () => void }) {
           void send(`Shared on WhatsApp with ${phone}`, "Opened in WhatsApp");
         }
         if (channel === "link")
-          navigator.clipboard.writeText(url).then(
+          // Browsers only offer the clipboard on https and localhost.
+          (navigator.clipboard?.writeText(url) ?? Promise.reject()).then(
             () => send("Shared by link", "Link copied"),
             () => toast.error("The link could not be copied. Select it and copy it yourself."),
           );
       }}
     >
       <Segmented label="How to send" value={channel} onChange={setChannel} options={options} />
+      {expired && (
+        <Field label="New valid until date" hint={`This quotation expired on ${formatDate(q.validUntil, "long")}. Your client can accept it again once it has a new date.`}>
+          <Input type="date" required min={dayFromNow(0)} value={validUntil} onChange={(e) => e.target.value && setValidUntil(e.target.value)} />
+        </Field>
+      )}
       {channel === "email" && (
         <>
           <Field label="To"><Input type="email" required value={to} onChange={(e) => setTo(e.target.value)} /></Field>
@@ -81,7 +96,7 @@ function SendForm({ quote: q, done }: { quote: Quote; done: () => void }) {
           <Input readOnly value={url} onFocus={(e) => e.target.select()} />
         </Field>
       ) : (
-        <Field label="Message" hint="A link to the quotation is added at the end."><Textarea rows={7} required value={text} onChange={(e) => setText(e.target.value)} /></Field>
+        <Field label="Message" hint="A link to the quotation is added at the end."><Textarea rows={7} required value={text} onChange={(e) => setTyped(e.target.value)} /></Field>
       )}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={done}>Cancel</Button>

@@ -21,6 +21,7 @@ export interface AuthApi {
   signUp(input: { name: string; business: string; email: string; password: string }): Promise<void>;
   signOut(): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
+  changePassword(input: { current: string; password: string }): Promise<void>;
   resetPassword(input: { token: string; password: string }): Promise<void>;
   confirmEmail(token: string): Promise<void>;
   resendConfirmation(email: string): Promise<void>;
@@ -39,6 +40,7 @@ const httpAuth: AuthApi = {
   signUp: (body) => post("/auth/sign-up", body),
   signOut: () => post("/auth/sign-out"),
   requestPasswordReset: (email) => post("/auth/forgot-password", { email }),
+  changePassword: (body) => post("/auth/change-password", body),
   resetPassword: (body) => post("/auth/reset-password", body),
   confirmEmail: (token) => post("/auth/confirm-email", { token }),
   resendConfirmation: (email) => post("/auth/resend-confirmation", { email }),
@@ -58,6 +60,7 @@ const demoAuth: AuthApi = {
   signUp: wait,
   signOut: wait,
   requestPasswordReset: wait,
+  changePassword: wait,
   resetPassword: ({ token }) => checkToken(token),
   confirmEmail: checkToken,
   resendConfirmation: wait,

@@ -1,7 +1,7 @@
 import type { Activity, Client, Database, Quote, QuoteStatus, Template } from "../types";
 import { dayFromNow, formatDate, stampFromNow } from "../dates";
-import { plans } from "./plans";
-import { seedTemplates } from "./templates";
+import { plans } from "../content/plans";
+import { seedTemplates } from "../content/templates";
 import { withBrand } from "../design";
 
 /**
@@ -77,6 +77,8 @@ function quote(
     views: status === "draft" || status === "sent" ? 0 : 2 + (i % 5),
     activity,
     messages: [],
+    brand: status === "draft" ? undefined : brand,
+    revision: 1,
     internalNote: "",
     archived: false,
     createdAt: stampFromNow(-sentDaysAgo - 2),

@@ -20,10 +20,37 @@ const saveLabels = {
   failed: { text: "Not saved", icon: CloudAlert },
 };
 
-/** Full-screen editor used for both quotations and admin templates. */
-export function Editor<T extends Draft>({
+interface EditorProps<T extends Draft> {
+  initial: T;
+  /** The current Brand kit. */
+  brand: Brand;
+  /** The brand kept with a quotation when it was sent. It is shown instead of `brand`. */
+  sentBrand?: Brand;
+  catalogue?: CatalogueItem[];
+  backHref: string;
+  backLabel: string;
+  onSave: (draft: T) => Promise<boolean>;
+  details: (draft: T, update: Update<T>) => ReactNode;
+  /** `flush` saves pending edits before an action such as sending. It resolves to false if that fails. */
+  actions: (flush: () => Promise<boolean>) => ReactNode;
+  canUseBrand?: boolean;
+}
+
+/**
+ * Full-screen editor used for both quotations and admin templates.
+ * Next.js keeps pages alive after you leave them, so this starts afresh on each visit. Otherwise an old
+ * copy could overwrite changes made elsewhere in the meantime.
+ */
+export function Editor<T extends Draft>(props: EditorProps<T>) {
+  const [visit, setVisit] = useState(0);
+  useEffect(() => () => setVisit((n) => n + 1), []);
+  return <EditorSession key={visit} {...props} />;
+}
+
+function EditorSession<T extends Draft>({
   initial,
   brand,
+  sentBrand,
   catalogue = [],
   backHref,
   backLabel,
@@ -31,18 +58,7 @@ export function Editor<T extends Draft>({
   details,
   actions,
   canUseBrand = false,
-}: {
-  initial: T;
-  brand: Brand;
-  catalogue?: CatalogueItem[];
-  backHref: string;
-  backLabel: string;
-  onSave: (draft: T) => Promise<boolean>;
-  details: (draft: T, update: Update<T>) => ReactNode;
-  /** `flush` saves pending edits before an action such as sending. */
-  actions: (flush: () => Promise<void>) => ReactNode;
-  canUseBrand?: boolean;
-}) {
+}: EditorProps<T>) {
   const { draft, update, undo, redo, canUndo, canRedo, saveState, flush } = useEditor(initial, onSave);
   const [tab, setTab] = useState<"content" | "design" | "details">("content");
   const [view, setView] = useState<"edit" | "preview">("edit");
@@ -66,6 +82,7 @@ export function Editor<T extends Draft>({
     requestAnimationFrame(() => root?.querySelector(`[${attr}="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 
   const s = saveLabels[saveState];
+  const shownBrand = draft.brand ?? sentBrand ?? brand;
 
   return (
     <div className="flex h-dvh flex-col">
@@ -111,7 +128,7 @@ export function Editor<T extends Draft>({
                 catalogue={catalogue}
               />
             )}
-            {tab === "design" && <DesignPanel draft={draft} update={update as Update} brand={brand} canUseBrand={canUseBrand} />}
+            {tab === "design" && <DesignPanel draft={draft} update={update as Update} brand={brand} shownBrand={shownBrand} canUseBrand={canUseBrand} />}
             {tab === "details" && details(draft, update)}
           </div>
         </aside>
@@ -122,7 +139,7 @@ export function Editor<T extends Draft>({
               <Sheet
                 content={draft}
                 meta={draft}
-                brand={brand}
+                brand={shownBrand}
                 selectedId={selected}
                 onSelect={(id) => {
                   setTab("content");

@@ -1,3 +1,4 @@
+import { isLeaving } from "../leaving";
 import type { CollectionName, Database, RecordName } from "../types";
 import { scopes, type Api } from "./types";
 
@@ -30,6 +31,8 @@ const paths: Record<CollectionName | RecordName, string> = {
 
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(base + path, {
+    // Lets a last save finish after the tab closes. Browsers refuse this for bodies over 64 KB.
+    keepalive: isLeaving() && typeof init?.body === "string" && init.body.length < 20_000,
     credentials: "include", // sends the session cookie; swap for an Authorization header if you use tokens
     ...init,
     headers: { "Content-Type": "application/json", ...init?.headers },
@@ -38,7 +41,8 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
     throw Object.assign(new Error(body?.message ?? `The server returned an error (${res.status}).`), { status: res.status });
   }
-  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  const text = await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 const id = encodeURIComponent;

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Field, Input, NumberInput } from "@/components/ui/field";
 import { PageHeader, Section, Switch } from "@/components/ui/misc";
 import { SaveBar } from "@/features/settings/save-bar";
+import { features } from "@/lib/features";
 import { currencies } from "@/lib/money";
 import type { CurrencyCode, Platform } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
@@ -23,13 +24,13 @@ export function PlatformView() {
     <>
       <PageHeader title="Platform settings" />
       <div className="max-w-2xl space-y-11">
-        <Section title="Access">
+        {features.accountRules && <Section title="Access">
           <div className="divide-y divide-line border-y border-line [&>*]:py-3.5">
             {toggle("signupsOpen", "Allow new sign-ups", "Turn off to accept invited users only")}
             {toggle("requireEmailVerification", "Verify email before sending", "New users must confirm their email before they send a quotation")}
             {toggle("maintenance", "Maintenance mode", "Users can read but not edit. Client links keep working.")}
           </div>
-        </Section>
+        </Section>}
         <Section title="Features">
           <div className="divide-y divide-line border-y border-line [&>*]:py-3.5">
             {toggle("drawnSignatures", "Drawn signatures", "Clients can draw as well as type their name")}
@@ -38,11 +39,11 @@ export function PlatformView() {
           </div>
         </Section>
         <Section title="Business">
-          <div className="grid gap-4 sm:grid-cols-2">
+          {features.accountRules && <div className="mb-6 grid gap-4 sm:grid-cols-2">
             <Field label="Free trial (days)"><NumberInput value={p.trialDays} onValue={(trialDays) => set({ trialDays })} /></Field>
             <Field label="Support email"><Input type="email" value={p.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} /></Field>
-          </div>
-          <fieldset className="mt-6">
+          </div>}
+          <fieldset>
             <legend className="mb-3 text-[13px] font-medium">Currencies users can choose</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {(Object.keys(currencies) as CurrencyCode[]).map((c) => (

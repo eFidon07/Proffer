@@ -98,7 +98,8 @@ export interface Message {
 export interface Acceptance {
   name: string;
   at: string;
-  mode: "typed" | "drawn";
+  /** "manual" means the business recorded it, for example after a phone call. The client did not sign. */
+  mode: "typed" | "drawn" | "manual";
   /** Data URL when the signature was drawn. */
   signature?: string;
 }
@@ -117,6 +118,10 @@ export interface Quote extends QuoteContent {
   messages: Message[];
   acceptance?: Acceptance;
   declineReason?: string;
+  /** The business details as they were when this was sent, so later Brand kit edits do not change it. */
+  brand?: Brand;
+  /** Goes up each time something the client can see changes. An acceptance must name the revision it is for. */
+  revision: number;
   internalNote: string;
   archived: boolean;
   createdAt: string;

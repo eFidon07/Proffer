@@ -4,9 +4,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { Logo } from "@/components/ui/misc";
 import { PaperStack } from "@/features/landing/paper-stack";
 import { RebrandDemo } from "@/features/landing/rebrand-demo";
-import { plans } from "@/lib/mock/plans";
+import { plans } from "@/lib/content/plans";
+import { features as enabled } from "@/lib/features";
 import { formatMoney } from "@/lib/money";
 import { site } from "@/lib/site";
+import { cn } from "@/lib/utils";
 
 const journey = [
   { icon: Send, title: "You send it", body: "By email, WhatsApp or a link. Your client does not need an account." },
@@ -20,9 +22,11 @@ const features = [
   ["Drag, hide and reorder", "Add timelines, payment schedules, images and terms, then put them in the order you want."],
   ["A price list that types for you", "Save the items you quote often and add them in two clicks."],
   ["Discount, tax and deposits", "Worked out as you type, in naira, cedis, shillings, rand, dollars, pounds or euros."],
-  ["Reminders", "A polite nudge before a quotation expires, sent for you."],
+  ...(enabled.reminders ? [["Reminders", "A polite nudge before a quotation expires, sent for you."]] : []),
   ["Undo everything", "Every change saves by itself and can be stepped back."],
 ];
+
+const offered = plans.filter((p) => enabled.paidPlans || p.price === 0);
 
 export default function LandingPage() {
   return (
@@ -85,8 +89,8 @@ export default function LandingPage() {
 
         <section id="pricing" className="mx-auto max-w-6xl scroll-mt-6 px-5 pb-20 sm:px-8 sm:pb-28">
           <h2 className="font-serif text-3xl leading-tight sm:text-4xl">Pricing</h2>
-          <div className="mt-10 grid border-y-2 border-brand-600 md:grid-cols-3 md:divide-x md:divide-line">
-            {plans.map((p) => (
+          <div className={cn("mt-10 grid border-y-2 border-brand-600", offered.length > 1 ? "md:grid-cols-3 md:divide-x md:divide-line" : "max-w-md")}>
+            {offered.map((p) => (
               <div key={p.id} className="flex flex-col py-8 max-md:not-first:border-t max-md:not-first:border-line md:px-8 md:first:pl-0 md:last:pr-0">
                 <h3 className="font-serif text-xl">{p.name}</h3>
                 <p className="mt-1 text-[15px] text-muted">{p.blurb}</p>

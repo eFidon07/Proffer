@@ -3,8 +3,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { asText, mix, textOn } from "@/lib/color";
 import { formatDate } from "@/lib/dates";
-import { fonts, papers } from "@/lib/design";
-import { formatMoney, isCounted, lineTotal, quantity, totals } from "@/lib/money";
+import { fonts, papers, SIDE_COLUMN } from "@/lib/design";
+import { formatMoney, isCounted, lineTotal, quantity, splitTotal, totals } from "@/lib/money";
 import type { Acceptance, Block, Brand, Party, QuoteContent } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
 
@@ -218,7 +218,7 @@ function Split(p: DocumentProps) {
   const { brand, meta, content } = p;
   return (
     <div className="print-fill flex flex-1 @max-xl:flex-col">
-      <aside className="flex w-[222px] shrink-0 flex-col gap-7 bg-(--tint) px-7 py-(--pad) text-[12.5px] @max-xl:w-full @max-xl:gap-4 @max-xl:px-(--pad)">
+      <aside className="flex w-(--side) shrink-0 flex-col gap-7 bg-(--tint) px-7 py-(--pad) text-[12.5px] @max-xl:w-full @max-xl:gap-4 @max-xl:px-(--pad)" style={{ "--side": `${SIDE_COLUMN}px` } as CSSProperties}>
         <Mark brand={brand} size={58} />
         <div className="break-words">
           <div className="mb-1 text-[15px] leading-snug font-semibold text-(--accent-ink)" style={{ fontFamily: "var(--head)" }}>{brand.businessName}</div>
@@ -364,17 +364,17 @@ function BlockView({ block: b, ...p }: DocumentProps & { block: Block }) {
         </section>
       );
     case "payment": {
-      const { total } = totals(content);
+      const amounts = splitTotal(totals(content).total, b.milestones?.map((m) => m.percent) ?? []);
       return (
         <section className="keep-together">
           {b.title && <H>{b.title}</H>}
           <table className="w-full">
             <tbody>
-              {b.milestones?.map((m) => (
+              {b.milestones?.map((m, i) => (
                 <tr key={m.id} className="border-t border-(--rule)">
                   <td className="py-(--row)">{m.label}</td>
                   <td className="tabular w-16 py-(--row) text-right">{m.percent}%</td>
-                  <td className="tabular w-36 py-(--row) text-right font-semibold">{formatMoney(Math.round(total * m.percent) / 100, content.currency)}</td>
+                  <td className="tabular w-36 py-(--row) text-right font-semibold">{formatMoney(amounts[i], content.currency)}</td>
                 </tr>
               ))}
             </tbody>
@@ -395,17 +395,18 @@ function BlockView({ block: b, ...p }: DocumentProps & { block: Block }) {
           {b.title && <figcaption className="mt-2 text-[12px] opacity-75">{b.title}</figcaption>}
         </figure>
       );
-    case "signature":
+    case "signature": {
+      const manual = meta.acceptance?.mode === "manual";
       return (
         <section className="keep-together">
           {b.title && <H>{b.title}</H>}
           <p className="max-w-[68ch] whitespace-pre-line">{b.body}</p>
           <div className="mt-6 grid grid-cols-2 gap-10 print:mt-3">
-            <SignLine label={meta.acceptance ? `Signed by ${meta.acceptance.name}` : "Client signature"}>
+            <SignLine label={manual ? `Marked as accepted by ${meta.acceptance!.name}. Not signed by the client.` : meta.acceptance ? `Signed by ${meta.acceptance.name}` : "Client signature"}>
               {meta.acceptance?.signature ? (
                 // eslint-disable-next-line @next/next/no-img-element -- drawn signature held as a data URL
                 <img src={meta.acceptance.signature} alt={`Signature of ${meta.acceptance.name}`} className="h-12" />
-              ) : meta.acceptance ? (
+              ) : meta.acceptance && !manual ? (
                 <span className="font-serif text-[22px] italic">{meta.acceptance.name}</span>
               ) : null}
             </SignLine>
@@ -413,6 +414,7 @@ function BlockView({ block: b, ...p }: DocumentProps & { block: Block }) {
           </div>
         </section>
       );
+    }
     case "pagebreak":
       return (
         <div className={cn("page-break", p.onSelect && "relative border-t border-dashed border-line-strong text-center")}>

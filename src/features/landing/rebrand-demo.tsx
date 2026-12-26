@@ -5,7 +5,7 @@ import { Sheet } from "@/components/quote/sheet";
 import { Select } from "@/components/ui/field";
 import { sampleMeta } from "@/features/templates/sample";
 import { fonts, swatches } from "@/lib/design";
-import { seedTemplates } from "@/lib/mock/templates";
+import { seedTemplates } from "@/lib/content/templates";
 import type { FontId } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

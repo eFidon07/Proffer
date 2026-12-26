@@ -45,6 +45,22 @@ export function totals(q: Pick<QuoteContent, "items" | "discount" | "taxRate">) 
   return { subtotal, discount, tax, total: round(subtotal - discount + tax) };
 }
 
+/**
+ * Splits a total by percentages. Rounds the running total, not each part, so parts that make
+ * 100% always add up to the total exactly.
+ */
+export function splitTotal(total: number, percents: number[]) {
+  let percent = 0;
+  let paid = 0;
+  return percents.map((p) => {
+    percent += p;
+    const due = round((total * percent) / 100);
+    const part = round(due - paid);
+    paid = due;
+    return part;
+  });
+}
+
 /** A sent quotation past its validity date is expired, whatever the stored status says. */
 export function statusOf(q: Pick<Quote, "status" | "validUntil">): QuoteStatus {
   if ((q.status === "sent" || q.status === "viewed") && daysUntil(q.validUntil) < 0) return "expired";
