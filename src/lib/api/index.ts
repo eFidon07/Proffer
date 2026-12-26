@@ -15,6 +15,7 @@ const demoApi: Api = {
   startCheckout: async (plan) => (await demo()).startCheckout(plan),
   changePlan: async (plan) => (await demo()).changePlan(plan),
   confirmPayment: async (reference) => (await demo()).confirmPayment(reference),
+  exportData: async (userId) => (await demo()).exportData(userId),
   publicQuote: async (id) => (await demo()).publicQuote(id),
   respond: async (id, response) => (await demo()).respond(id, response),
 };

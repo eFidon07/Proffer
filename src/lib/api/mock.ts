@@ -146,6 +146,13 @@ export const mockApi: Api = {
     return { status: "paid", plan: db.settings.plan, billing: db.billing };
   },
 
+  async exportData(userId) {
+    await wait();
+    const db = read();
+    const own = Object.fromEntries((["settings", "brand", "quotes", "clients", "catalogue", "notices", "tickets"] as const).map((k) => [k, db[k]]));
+    return new Blob([JSON.stringify(userId ? db.users.find((u) => u.id === userId) : own, null, 2)], { type: "application/json" });
+  },
+
   async publicQuote(id) {
     await wait();
     const db = read();

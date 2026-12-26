@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
@@ -20,5 +21,10 @@ export default function config(phase: string) {
   const building = phase === PHASE_PRODUCTION_BUILD && !process.argv.includes("typegen");
   if (building && !process.env.NEXT_PUBLIC_API_URL && process.env.DEMO_BUILD !== "1")
     throw new Error("NEXT_PUBLIC_API_URL is not set. Set it to /api, or set DEMO_BUILD=1 to build a demo on purpose.");
+  // Lets error reports name the real file and line. Without the token, reports still arrive but are harder to read.
+  if (process.env.SENTRY_AUTH_TOKEN && building)
+    return withSentryConfig(nextConfig, {
+      org: process.env.SENTRY_ORG, project: process.env.SENTRY_PROJECT, authToken: process.env.SENTRY_AUTH_TOKEN, telemetry: false, silent: true,
+    });
   return nextConfig;
 }

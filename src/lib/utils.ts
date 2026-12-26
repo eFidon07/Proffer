@@ -35,7 +35,11 @@ export function downloadCsv(filename: string, rows: (string | number)[][]) {
     return `"${s.replaceAll('"', '""')}"`;
   };
   const csv = "\uFEFF" + rows.map((r) => r.map(cell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  saveFile(filename, new Blob([csv], { type: "text/csv;charset=utf-8" }));
+}
+
+export function saveFile(filename: string, file: Blob) {
+  const url = URL.createObjectURL(file);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

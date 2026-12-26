@@ -4,7 +4,7 @@ import type { Api } from "./types";
 /** Talks to the backend in `src/app/api`. Used when NEXT_PUBLIC_API_URL is set, normally to `/api`. */
 const base = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function call(path: string, init?: RequestInit) {
   const res = await fetch(base + path, {
     // Lets a last save finish after the tab closes. Browsers refuse this for bodies over 64 KB.
     keepalive: isLeaving() && typeof init?.body === "string" && init.body.length < 20_000,
@@ -16,7 +16,11 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
     throw Object.assign(new Error(body?.message ?? `The server returned an error (${res.status}).`), { status: res.status });
   }
-  const text = await res.text();
+  return res;
+}
+
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const text = await (await call(path, init)).text();
   return (text ? (JSON.parse(text) ?? undefined) : undefined) as T;
 }
 
@@ -46,6 +50,7 @@ export const httpApi: Api = {
   startCheckout: (plan) => send("POST", "/billing/checkout", { plan }),
   changePlan: (plan) => send("POST", "/billing/plan", { plan }),
   confirmPayment: (reference) => send("POST", "/billing/confirm", { reference }),
+  exportData: async (userId) => (await call(userId ? `/admin/users/${id(userId)}/export` : "/account/export")).blob(),
   async publicQuote(quoteId) {
     try {
       return await request(`/public/quotes/${id(quoteId)}`);

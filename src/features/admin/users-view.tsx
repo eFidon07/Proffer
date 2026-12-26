@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, KeyRound, UserPlus } from "lucide-react";
+import { Download, KeyRound, Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,7 @@ import { Field, Input, SearchInput, Select, Textarea } from "@/components/ui/fie
 import { Avatar, Badge, EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
 import { auth } from "@/lib/api/auth";
+import { downloadData } from "@/features/settings/data-panel";
 import { formatDate, now, timeAgo } from "@/lib/dates";
 import type { AdminUser, PlanId } from "@/lib/types";
 import { downloadCsv, plural, uid } from "@/lib/utils";
@@ -22,7 +23,7 @@ const state = {
 
 export function UsersView() {
   const users = useData("users");
-  const put = useApp((s) => s.put);
+  const { put, remove } = useApp.getState();
   const { ask, dialog } = useConfirm();
   const [query, setQuery] = useState("");
   const [plan, setPlan] = useState("");
@@ -101,6 +102,16 @@ export function UsersView() {
               () => { toast.success(`Reset link sent to ${u.email}`); },
               (e: Error) => toast.error("The reset link was not sent", { description: e.message }),
             )}><KeyRound /> Send password reset</Button>
+            {u.status !== "invited" && (
+              <section className="space-y-3 border-t border-line pt-5">
+                <h3 className="font-medium">Privacy requests</h3>
+                <p className="text-muted">Check that the request came from {u.email} before you act on it.</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="secondary" size="sm" onClick={() => void downloadData(`${u.email}-data.json`, u.id)}><Download /> Download their data</Button>
+                  <Button variant="danger" size="sm" onClick={() => ask({ title: `Delete ${u.name}'s account?`, body: "This cannot be undone. If they own a business, its quotations, clients and templates go too. Payment records stay, without their name.", action: "Delete account", danger: true, run: () => void remove("users", u.id).then((ok) => { if (ok) { setOpenId(""); toast.success("Account deleted"); } }) })}><Trash2 /> Delete account</Button>
+                </div>
+              </section>
+            )}
           </div>
         )}
       </Modal>

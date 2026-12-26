@@ -8,7 +8,7 @@ import { getDb, type StoredInvitation } from "./db";
 import { siteUrl } from "./env";
 import { HttpError } from "./http";
 import { sendMail } from "./mail";
-import { createBusiness, defaultNotify, newBusiness } from "./session";
+import { claimAdmin, createBusiness, defaultNotify, newBusiness } from "./session";
 
 const DAYS = 7;
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -96,7 +96,8 @@ export async function adminSignIn(req: Request, input: { email: string; password
   if (!res.ok) return res;
   const { user, token } = (await res.clone().json()) as { user: { id: string }; token: string };
   const d = await getDb();
-  if ((await d.users.findOne({ _id: new ObjectId(user.id) }))?.role === "admin") return res;
+  const found = await d.users.findOne({ _id: new ObjectId(user.id) });
+  if (found && (found.role === "admin" || (await claimAdmin({ id: user.id, email: found.email, emailVerified: found.emailVerified })))) return res;
   await (await getAuth().$context).internalAdapter.deleteSession(token);
   throw new HttpError(401, "That email and password do not match.");
 }

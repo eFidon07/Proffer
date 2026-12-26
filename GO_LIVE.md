@@ -18,7 +18,8 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 - [ ] **[Business]** Create the MongoDB Atlas cluster, in a region close to your users. The README has the steps.
 - [ ] **[Business]** Choose an email service that offers SMTP, and verify your domain (SPF, DKIM and DMARC) so quotations do not land in spam.
 - [ ] **[Backend]** Add every value in `.env.example` to Vercel **before building**. Do not set `DEMO_BUILD` for the live site. Use a separate database for preview builds.
-- [ ] **[Backend]** Sign up on the live site, then run `npm run make-admin` for your account.
+- [x] **[Backend]** Make everything start from environment variables alone, with `npm run check-setup` and `/api/health` to show what is missing.
+- [ ] **[Backend]** Open `/api/health` on the live site, then sign up with the address in `ADMIN_EMAIL` and confirm it to become the first admin.
 - [x] **[Backend]** Create default records when someone signs up, and load the starter templates, plans and platform settings on first use.
 
 ### Sign-in and access
@@ -73,7 +74,7 @@ Hide the button for anything that is not ready, rather than let it pretend.
 You can launch with the Free plan only and do this later. Nothing is sold until `NEXT_PUBLIC_PAID_PLANS=1`. The README has the steps.
 
 - [ ] **[Business]** Open a Paystack account and finish their business checks. They can take a while, so start early.
-- [ ] **[Business]** Use a paid Vercel plan once you charge money. Check their terms: the free one is meant for personal projects.
+- [ ] **[Business]** Move to a paid Vercel plan **before** you charge anyone. Their free plan is only for personal, non-commercial use, and they count taking payments as commercial.
 - [ ] **[Backend]** Add the Paystack keys and the webhook address, then test with **test keys** on a preview: card, bank transfer, a declined card, a renewal and a refund. So far this ran only against a pretend Paystack.
 - [x] **[UI + Backend]** Pay for a plan on Paystack's page.
 - [x] **[Backend]** Change plans only after Paystack confirms the payment.
@@ -81,22 +82,26 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Enforce quotations a month and seats. On Free that is **5 quotations a month and one person**. Admins can change the limits under Plans and billing, or move a user to another plan.
 - [x] **[Backend]** Enforce what only paid plans include: Pro templates, drawn signatures, automatic reminders and saving templates.
 - [x] **[UI]** Load landing page prices from the backend.
-- [ ] **[Business]** Write a refund policy, and ask an accountant about VAT on what you charge.
+- [ ] **[Business]** Decide whether the refund rules drafted in the Terms suit you (section 8, shown once you sell plans), and ask an accountant about VAT on what you charge.
 - [ ] **[Backend]** Handle disputed payments (chargebacks). For now, watch for them on the Paystack dashboard.
 
 ### Legal and identity
 
 - [ ] **[Business]** Confirm the product name is free to use, then buy the domain. "Proffer" is a placeholder that has not been checked.
 - [ ] **[UI]** Update `src/lib/site.ts` with the real name and support email. The current email address does not work.
-- [ ] **[Business + UI]** Publish Terms and a Privacy Policy, link them in the footer and at sign-up, and record that people agreed. Neither page exists yet.
+- [x] **[UI + Backend]** Draft the Terms and the Privacy Policy, link them in the footer, at sign-up and on the client page, and record who agreed to which version.
+- [ ] **[Business]** Fill in the gaps: `legal` in `src/lib/site.ts`, and the [brackets] in `src/app/privacy/page.tsx`.
+- [ ] **[Business]** Have a lawyer check both pages, then set `legal.reviewed` to `true`. Until then they say that they are drafts.
 - [ ] **[Business]** Ask a lawyer about data protection duties and electronic signatures in each country you serve. In Nigeria, start with the Nigeria Data Protection Act.
-- [ ] **[Backend]** Provide a way to export and delete a person's data on request.
+- [x] **[UI + Backend]** Let people download or delete their data in Settings, and let admins do it for requests by email.
+- [ ] **[Business]** Decide who answers privacy requests. The Privacy Policy promises an answer within 30 days.
 
 ### Safety net
 
 - [ ] **[Business]** Serve the site and API over HTTPS only.
 - [ ] **[Backend]** Turn on automatic database backups, and **restore one** to prove it works.
-- [ ] **[UI + Backend]** Send errors to a tracking service. The UI hook is in `src/app/error.tsx`.
+- [x] **[UI + Backend]** Send errors to a tracking service, without personal data.
+- [ ] **[Business]** Create a Sentry account and add `NEXT_PUBLIC_SENTRY_DSN`. Nothing is tracked until then.
 - [ ] **[Backend]** Keep secrets out of the front end. Anything starting with `NEXT_PUBLIC_` is visible to everyone.
 
 ---
@@ -106,7 +111,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 ### Product
 
 - [x] **[Backend]** Store logos, images and drawn signatures apart from the records. They are in the database.
-- [ ] **[Backend]** Move them to file storage such as Vercel Blob when they outgrow the database, and delete the ones no longer used (`src/server/files.ts`).
+- [ ] **[Backend]** Move them to file storage such as Vercel Blob when they outgrow the database, and delete old logos after they are replaced (`src/server/files.ts`).
 - [x] **[Backend]** Apply closed sign-ups, email confirmation and maintenance mode.
 - [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
 - [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.
@@ -134,7 +139,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [ ] **[UI]** Add a sharing image, `robots.txt` and a sitemap.
 - [ ] **[UI]** Add security headers, including a Content Security Policy.
 - [ ] **[Business]** Add analytics, with cookie consent where the law requires it.
-- [ ] **[Business]** Monitor uptime, and decide who gets the alert.
+- [ ] **[Business]** Monitor uptime by watching `/api/health`, and decide who gets the alert.
 - [ ] **[Business]** Decide who answers support requests and reviews reported quotations, and how quickly.
 
 ---
@@ -158,5 +163,7 @@ Use two new accounts and a real phone. Every line should pass.
 - [ ] A team invitation and an admin invitation both arrive, open and lead into the right account.
 - [ ] A used or expired reset, confirmation or invitation link shows "no longer works".
 - [ ] After signing out, the Back button shows no private data, and the old session cookie is refused by the API.
-- [ ] A test error reaches your error tracker.
+- [ ] A test error reaches your error tracker, with no email address or client link in it.
+- [ ] A test account can download its data and delete itself, and its client links stop working.
+- [ ] `/terms` and `/privacy` show no draft notice and no [brackets].
 - [ ] You know how to return to the previous version if something breaks.

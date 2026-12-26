@@ -4,6 +4,7 @@ import { features } from "@/lib/features";
 import { getAuth } from "./auth";
 import { newTrial } from "./trial";
 import { getDb, type Business, type Db, type Member, type Role } from "./db";
+import { env } from "./env";
 import { HttpError } from "./http";
 
 export interface User {
@@ -24,11 +25,18 @@ export interface Session {
 
 export const defaultNotify = { viewed: true, accepted: true, message: true, expiring: true, product: false };
 
+/** Makes the person named in ADMIN_EMAIL an admin, once they have proved the address is theirs. */
+export async function claimAdmin(u: { id: string; email: string; emailVerified: boolean }) {
+  if (!u.emailVerified || !env.adminEmail() || u.email.toLowerCase() !== env.adminEmail()) return false;
+  await (await getDb()).users.updateOne({ _id: new ObjectId(u.id) }, { $set: { role: "admin" } });
+  return true;
+}
+
 export async function getUser(headers: Headers): Promise<User | null> {
   const session = await getAuth().api.getSession({ headers });
   if (!session || session.user.suspended) return null;
   const { id, name, email, emailVerified, role } = session.user;
-  return { id, name, email, emailVerified, admin: role === "admin" };
+  return { id, name, email, emailVerified, admin: role === "admin" || (await claimAdmin({ id, email, emailVerified })) };
 }
 
 export async function requireUser(headers: Headers) {

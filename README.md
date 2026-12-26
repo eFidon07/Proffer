@@ -13,9 +13,10 @@ The UI and the backend are both in this repository. The UI also runs on its own,
 **The real thing:**
 
 1. Create a free cluster at [MongoDB Atlas](https://www.mongodb.com/atlas). A database on your own computer also works, but it must run as a replica set.
-2. Copy `.env.example` to `.env.local` and fill it in.
-3. Run `npm run dev` and sign up. Until `SMTP_URL` is set, emails such as "Confirm your email" appear in the terminal.
-4. Make yourself an admin: `npm run make-admin -- you@example.com`. Then sign in at `/admin-login`.
+2. Copy `.env.example` to `.env.local` and fill it in. Put your own address in `ADMIN_EMAIL`.
+3. Run `npm run check-setup`. It tries the database, the email service and Paystack, and says what is wrong. It sends nothing and charges nobody.
+4. Run `npm run dev` and sign up. Until `SMTP_HOST` is set, emails such as "Confirm your email" appear in the terminal.
+5. Open the link that confirms your address. That makes you the first admin. Sign in at `/admin-login`.
 
 The first request creates the indexes, the starter templates, the plans and the platform settings.
 
@@ -23,7 +24,8 @@ The first request creates the indexes, the starter templates, the plans and the 
 | --- | --- |
 | `npm run build` then `npm start` | Production build. Needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` to build a demo on purpose |
 | `npm test` | Runs the built site against a test database. See [Tests](#tests) |
-| `npm run make-admin -- email` | Gives an account admin rights |
+| `npm run check-setup` | Tries every setting and says what is missing or wrong |
+| `npm run make-admin -- email` | Gives an account admin rights. Add `--remove` before the email to take them away |
 | `npm run lint` | ESLint, including the React Compiler rules |
 | `npm run typecheck` | Generates route types, then runs TypeScript |
 
@@ -46,6 +48,7 @@ The first request creates the indexes, the starter templates, the plans and the 
 | MongoDB driver 7 | Database. Better Auth does not support version 8 yet |
 | Better Auth | Accounts, passwords and sessions |
 | Zod 4 | Checks every request |
+| Sentry | Error tracking, when `NEXT_PUBLIC_SENTRY_DSN` is set |
 | Nodemailer | Sends email through any SMTP service |
 | Zustand 5 | Client state |
 | Sonner | Toasts |
@@ -102,6 +105,7 @@ Green is the ink of account books. Canary and rose are the second and third shee
 src/
   app/
     page.tsx               Landing page
+    terms/  privacy/       Legal pages. Drafts until `legal.reviewed` is true in lib/site.ts
     (auth)/                Sign-in pages, plus the three opened from emails
     (user)/(main)/         User screens with the sidebar
     (user)/quotes/[id]/edit   Full-screen editor
@@ -124,7 +128,7 @@ src/
     features.ts            Whether plans are for sale, and what Free leaves out
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
-scripts/                   make-admin
+scripts/                   check-setup and make-admin
 tests/                     Backend tests
 ```
 
@@ -154,7 +158,9 @@ Routes in `src/app/api` are thin. The work is in `src/server`:
 | `data.ts` | Loads everything, and saves everything except quotations |
 | `quotes.ts` | Saving, emailing, viewing and signing quotations |
 | `invitations.ts` | Team and account invitations, and admin sign-in |
-| `files.ts` | Moves images out of records |
+| `files.ts` | Moves images out of records, and deletes ones no longer used |
+| `privacy.ts` | Downloads or deletes everything about a person |
+| `report.ts` | Logs a problem and sends it to the error tracker |
 | `mail.ts` | Email |
 | `billing.ts` | Checkout, renewals, refunds, plans that end |
 | `paystack.ts` | Calls to Paystack, and webhook signatures |
@@ -172,6 +178,9 @@ Routes in `src/app/api` are thin. The work is in `src/server`:
 | `GET /api/files/:hash` | Logos, images and signatures |
 | `POST /api/billing/checkout`, `confirm`, `plan` | Pay for a plan, check a payment, move to a smaller plan |
 | `POST /api/paystack/webhook` | Paystack reports a payment or refund |
+| `GET /api/account/export`, `POST /api/account/delete` | Someone's own data. Deleting asks for the password |
+| `GET /api/admin/users/:id/export` | The same file, for an admin answering a request |
+| `GET /api/health` | 200 when the database answers and nothing is missing. Otherwise 503, with the names of the missing settings |
 | `GET /api/jobs/daily` | The daily job. Needs `CRON_SECRET` |
 | `/api/auth/*`, `POST /api/admin/sign-in` | Accounts. Most are Better Auth's own routes |
 
@@ -182,7 +191,7 @@ Rules to keep when you change it:
 - **Quotations change only through `change()`.** It saves only if nobody else has written since it read, and otherwise starts again.
 - **Mark errors people should read with `HttpError`.** Anything else is logged and shown as "Something went wrong".
 - **Roles:** Viewers read. Editors also manage quotations, clients, the catalogue and their own templates. Only the Owner changes the Brand kit, the quotation defaults and the team.
-- **Images** are stored once in the `files` collection, under their hash. Nothing deletes unused ones yet.
+- **Images** are stored once in the `files` collection, under their hash. They are deleted with the quotation or account that used them. An old logo stays after it is replaced.
 
 `src/proxy.ts` sends signed-out visitors to sign in. It only checks that a cookie exists, so the real checks are in the API.
 
@@ -201,6 +210,22 @@ To turn payments on:
 1. Open a Paystack account and finish their business checks.
 2. In the Paystack dashboard, set the webhook address to `https://your-site/api/paystack/webhook`, and generate a **webhook signing secret**.
 3. Add the Paystack values and `NEXT_PUBLIC_PAID_PLANS=1` in Vercel, then deploy again. Try it with test keys on a preview first.
+
+## Personal data
+
+- **Download:** Settings, Profile, **Your data**. Owners get the whole business. Other team members get only their own details, because the records belong to the owner.
+- **Delete:** in the same place, after giving the password. An owner's deletion takes the business with it, including accepted quotations. Payments stay for the accounts, without a name. Saved cards are forgotten, so nobody is charged again.
+- **Requests by email:** in the admin console, open the user and use **Privacy requests**. Admins cannot be deleted until their rights are removed with `make-admin --remove`. If they are in `ADMIN_EMAIL`, clear that first, or they become an admin again.
+- **Clients** should ask the business that sent the quotation. The business can delete the client and any quotation that was not accepted.
+- **New data?** If you add a collection that holds anything about people, add it to both halves of `src/server/privacy.ts`, and to the Privacy Policy.
+
+**Terms and Privacy Policy:** company details come from `legal` in `src/lib/site.ts`, and three more gaps in [brackets] are in `src/app/privacy/page.tsx`. When the wording changes, change `legal.updated` too. Each new account stores the version it agreed to.
+
+## Error tracking
+
+Set `NEXT_PUBLIC_SENTRY_DSN` and build again. Errors in the browser, in pages, in routes and in the daily job then go to Sentry. While it is empty, nothing is sent and visitors do not download Sentry.
+
+`src/lib/scrub.ts` turns off everything personal that Sentry collects by default, then removes email addresses, client links and tokens from what is left. In server code, call `report()` instead of `console.error`.
 
 ## The daily job
 
@@ -226,7 +251,10 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 1. In Atlas, create a database user, and allow access from anywhere (`0.0.0.0/0`), because Vercel's addresses change. Use a long random password.
 2. Import the repository in Vercel. Pick a region close to the database.
 3. Add the variables from `.env.example` **before the first build**, with the live address in `NEXT_PUBLIC_SITE_URL`. Use a different `MONGODB_URI` for Preview, so test builds never touch real data.
-4. Deploy, sign up, then run `make-admin` on your computer with the live `MONGODB_URI`.
+4. Deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a variable, deploy again.
+5. Sign up with the address in `ADMIN_EMAIL` and confirm it. You are now the admin.
+
+**Vercel's free plan is for personal, non-commercial use.** The code runs on it, but taking payments is not allowed there, so move to a paid plan before you sell anything.
 
 Elsewhere, put the site behind a proxy that **replaces** the `X-Forwarded-For` header. Attempt limits rely on it.
 

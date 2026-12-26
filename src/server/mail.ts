@@ -4,6 +4,7 @@ import { createTransport, type Transporter } from "nodemailer";
 import { site } from "@/lib/site";
 import { env } from "./env";
 import { HttpError } from "./http";
+import { report } from "./report";
 
 export interface Mail {
   to: string;
@@ -29,17 +30,17 @@ ${m.link ? `<p style="margin:28px 0 0"><a href="${escape(m.link.url)}" style="di
 
 /** Sends one email and waits for the mail server to take it. */
 export async function sendMail(m: Mail) {
-  const url = env.smtpUrl();
+  const smtp = env.smtp();
   const text = m.link ? `${m.text}\n\n${m.link.label}: ${m.link.url}` : m.text;
-  if (!url) {
+  if (!smtp) {
     if (process.env.NODE_ENV === "production") {
-      console.error("An email was not sent because SMTP_URL is not set.");
+      report("An email was not sent because SMTP_HOST is not set.");
       throw new HttpError(503, "Email is not set up yet, so nothing was sent.");
     }
-    console.info(`\n--- Email to ${m.to} (not sent, SMTP_URL is empty)\n${m.subject}\n\n${text}\n---\n`);
+    console.info(`\n--- Email to ${m.to} (not sent, SMTP_HOST is empty)\n${m.subject}\n\n${text}\n---\n`);
     return;
   }
-  transport ??= createTransport(url);
+  transport ??= createTransport(smtp);
   try {
     await transport.sendMail({
       from: { name: m.from ? `${m.from} via ${site.name}` : site.name, address: env.mailFrom() },
@@ -50,7 +51,7 @@ export async function sendMail(m: Mail) {
       html: html(m),
     });
   } catch (e) {
-    console.error("The mail server refused an email.", e);
+    report("The mail server refused an email.", e);
     throw new HttpError(502, "The email could not be sent. Check the address and try again.");
   }
 }

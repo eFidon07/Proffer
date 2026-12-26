@@ -95,6 +95,8 @@ export default function LandingPage() {
             <Link href="/login" className="hover:underline">Sign in</Link>
             <Link href="/signup" className="hover:underline">Create account</Link>
             <a href={`mailto:${site.supportEmail}`} className="hover:underline">Contact</a>
+            <Link href="/terms" className="hover:underline">Terms</Link>
+            <Link href="/privacy" className="hover:underline">Privacy</Link>
           </nav>
         </div>
       </footer>

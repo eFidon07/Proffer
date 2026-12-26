@@ -9,7 +9,7 @@ import type { Activity, ActivityKind, Brand, Quote } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { getDb, withId, type Business, type StoredQuote } from "./db";
 import { siteUrl } from "./env";
-import { storeImages } from "./files";
+import { imagesIn, removeUnusedImages, storeImages } from "./files";
 import { clientIp, HttpError, isDuplicate, limit } from "./http";
 import { sendMail, sendMailLater } from "./mail";
 import * as schemas from "./schemas";
@@ -165,8 +165,9 @@ export async function removeQuote(s: Session, id: string) {
   requireAccess(s, "Editor");
   const { quotes } = await getDb();
   const mine = { _id: id, businessId: s.business._id };
-  const { deletedCount } = await quotes.deleteOne({ ...mine, status: { $ne: "accepted" } });
-  if (!deletedCount && (await quotes.findOne(mine))) throw new HttpError(409, "Accepted quotations are kept as a record. Archive it instead.");
+  const deleted = await quotes.findOneAndDelete({ ...mine, status: { $ne: "accepted" } });
+  if (deleted) await removeUnusedImages(imagesIn(deleted));
+  else if (await quotes.findOne(mine)) throw new HttpError(409, "Accepted quotations are kept as a record. Archive it instead.");
 }
 
 const canEmail = (s: Session) => s.user.emailVerified;

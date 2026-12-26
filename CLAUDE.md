@@ -25,9 +25,12 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Paid time is given only by `settle()` in `src/server/billing.ts`, after asking Paystack.
 - Daily work goes in `src/server/daily.ts`. Record that something was done before doing it, so a second run cannot repeat it.
 - Bump `quote.revision` whenever something the client can see changes.
+- Server problems go through `report()` in `src/server/report.ts`. Never send personal data to the error tracker.
+- When you store something new about people, add it to export and delete in `src/server/privacy.ts` and to `src/app/privacy/page.tsx`.
+- Name branches after the work in them, such as `legal-pages-error-tracking-and-data-privacy`. Never use "claude" or random words in a branch name.
 - Tick off or update items in `GO_LIVE.md` when work changes them.
 
 ## Next up
 
-1. Connect the live services: Atlas, an SMTP service, Vercel and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
-2. Then the rest of Part 1: legal pages, error tracking, and exporting or deleting a person's data.
+1. Connect the live services: Atlas, an SMTP service, Vercel, Sentry and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
+2. Then the rest of Part 1: fill in and legally check the Terms and Privacy Policy, and test database backups.

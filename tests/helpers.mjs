@@ -42,7 +42,7 @@ export async function start(name, port, env = {}) {
   server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
     env: {
       ...process.env, MONGODB_URI: target.href, BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only-for-tests", NEXT_PUBLIC_SITE_URL: site.url,
-      SMTP_URL: `smtp://127.0.0.1:${smtp.server.address().port}`, MAIL_FROM: "hello@proffer.example", CRON_SECRET: "only-for-tests-cron", ...env,
+      SMTP_HOST: "127.0.0.1", SMTP_PORT: String(smtp.server.address().port), MAIL_FROM: "hello@proffer.example", CRON_SECRET: "only-for-tests-cron", ...env,
     },
   });
   server.stdout.on("data", (c) => (site.log += c));

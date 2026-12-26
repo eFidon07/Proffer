@@ -115,17 +115,22 @@ export interface AuthUser {
   businessName?: string;
   role?: string;
   suspended?: boolean;
+  termsVersion?: string;
+  termsAcceptedAt?: Date;
 }
 
 function connect() {
   const client = new MongoClient(env.mongoUri(), { appName: "proffer", ignoreUndefined: true, maxIdleTimeMS: 5000 });
   attachDatabasePool(client);
-  const db = client.db();
+  // The driver would otherwise use a database called "test" when the address does not name one.
+  const db = client.db(client.options.dbName === "test" ? "proffer" : undefined);
   return {
     client,
     db,
     users: db.collection<AuthUser>("user"),
-    sessions: db.collection<{ userId: ObjectId; updatedAt: Date }>("session"),
+    sessions: db.collection<{ userId: ObjectId; createdAt: Date; updatedAt: Date; ipAddress?: string; userAgent?: string }>("session"),
+    /** Better Auth keeps the password hash here. */
+    accounts: db.collection<{ userId: ObjectId }>("account"),
     businesses: db.collection<Business>("businesses"),
     members: db.collection<Member>("members"),
     invitations: db.collection<StoredInvitation>("invitations"),
@@ -151,7 +156,7 @@ function connect() {
 export type Db = ReturnType<typeof connect>;
 
 /** Raise this when `prepare` changes, so it runs again on the next start. */
-const SCHEMA = 2;
+const SCHEMA = 3;
 
 /** Creates indexes and first records. Safe to run twice at once. */
 async function prepare(d: Db) {
@@ -175,6 +180,7 @@ async function prepare(d: Db) {
     d.tickets.createIndex({ userId: 1 }),
     d.audit.createIndex({ at: -1 }),
     d.sessions.createIndex({ userId: 1 }),
+    d.accounts.createIndex({ userId: 1 }),
     d.limits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
   ]);
   const first = <T extends { id: string }>({ id, ...rest }: T) => ({

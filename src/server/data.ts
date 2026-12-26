@@ -18,6 +18,7 @@ import { HttpError, isDuplicate, limit, readBody } from "./http";
 import { invite } from "./invitations";
 import { sendMailLater } from "./mail";
 import { plansOf } from "./plans";
+import { deleteFor } from "./privacy";
 import { removeQuote, saveQuote, toQuote } from "./quotes";
 import * as schemas from "./schemas";
 import { requireAccess, requireAdmin, requireSession, type Session, type User } from "./session";
@@ -418,6 +419,14 @@ const collections: Partial<Record<CollectionName, Handler>> = {
       const after = (await usersFor(d)).find((u) => u.id === id)!;
       await audit(admin, "users", before, after);
       return after;
+    },
+    async remove(req, id) {
+      const admin = await requireAdmin(req.headers);
+      const d = await getDb();
+      const { deletedCount } = await d.invitations.deleteOne({ publicId: id, businessId: null });
+      if (!deletedCount) await deleteFor(id);
+      // The log must not keep the name of someone who asked to be forgotten.
+      await audit(admin, "users", { id }, undefined);
     },
   },
 

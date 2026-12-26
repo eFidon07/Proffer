@@ -46,3 +46,22 @@ export async function storeImages<T>(value: T): Promise<T> {
   }
   return result;
 }
+
+const address = /\/api\/files\/([0-9a-f]{64})/g;
+
+/** The ids of every stored image that `value` mentions. */
+export const imagesIn = (value: unknown) => [...new Set([...JSON.stringify(value ?? null).matchAll(address)].map((m) => m[1]))];
+
+/** Deletes images that nothing uses any more. The same file can belong to several records, so each one is checked. */
+export async function removeUnusedImages(ids: string[]) {
+  const d = await getDb();
+  for (const id of ids) {
+    const url = `/api/files/${id}`;
+    const inContent = [{ "blocks.src": url }];
+    const used =
+      (await d.quotes.findOne({ $or: [...inContent, { "brand.logo": url }, { "acceptance.signature": url }] }, { projection: { _id: 1 } })) ??
+      (await d.businesses.findOne({ "brand.logo": url }, { projection: { _id: 1 } })) ??
+      (await d.templates.findOne({ $or: [...inContent, { "sampleBrand.logo": url }] }, { projection: { _id: 1 } }));
+    if (!used) await d.files.deleteOne({ _id: id });
+  }
+}

@@ -6,6 +6,7 @@ type Entry = Pick<AuditEntry, "area" | "action" | "target">;
 export function describeChange(name: CollectionName | RecordName, before: unknown, after: unknown): Entry | null {
   switch (name) {
     case "users": {
+      if (!after) return { area: "Users", action: "Deleted account", target: (before as AdminUser).id };
       const [a, b] = [before as AdminUser | undefined, after as AdminUser];
       const entry = (action: string): Entry => ({ area: "Users", action, target: b.business || b.email });
       if (!a) return entry("Invited user");

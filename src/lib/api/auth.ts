@@ -22,6 +22,8 @@ export interface AuthApi {
   signOut(): Promise<void>;
   requestPasswordReset(email: string): Promise<void>;
   changePassword(input: { current: string; password: string }): Promise<void>;
+  /** Deletes the account, and the business if this person owns it. */
+  deleteAccount(password: string): Promise<void>;
   resetPassword(input: { token: string; password: string }): Promise<void>;
   confirmEmail(token: string): Promise<void>;
   resendConfirmation(email: string): Promise<void>;
@@ -43,6 +45,7 @@ const httpAuth: AuthApi = {
   // Other devices are signed out, in case the old password had leaked.
   changePassword: ({ current, password }) =>
     post("/auth/change-password", { currentPassword: current, newPassword: password, revokeOtherSessions: true }),
+  deleteAccount: (password) => post("/account/delete", { password }),
   resetPassword: ({ token, password }) => post("/auth/reset-password", { token, newPassword: password }),
   confirmEmail: (token) => request(`/auth/verify-email?token=${encodeURIComponent(token)}`),
   resendConfirmation: (email) => post("/auth/send-verification-email", { email }),
@@ -63,6 +66,7 @@ const demoAuth: AuthApi = {
   signOut: wait,
   requestPasswordReset: wait,
   changePassword: wait,
+  deleteAccount: wait,
   resetPassword: ({ token }) => checkToken(token),
   confirmEmail: checkToken,
   resendConfirmation: wait,

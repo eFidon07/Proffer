@@ -9,7 +9,17 @@ function required(name: string) {
 export const env = {
   mongoUri: () => required("MONGODB_URI"),
   authSecret: () => required("BETTER_AUTH_SECRET"),
-  smtpUrl: () => process.env.SMTP_URL,
+  /** Null until the mail server is set. */
+  smtp: () => {
+    const host = process.env.SMTP_HOST;
+    if (!host) return null;
+    const port = Number(process.env.SMTP_PORT || 587);
+    const user = process.env.SMTP_USER;
+    // 465 is encrypted from the start. The others switch to encryption, and `requireTLS` insists on it once a password is sent.
+    return { host, port, secure: port === 465, requireTLS: !!user && port !== 465, auth: user ? { user, pass: process.env.SMTP_PASSWORD ?? "" } : undefined };
+  },
+  /** Becomes an admin as soon as this address is confirmed. */
+  adminEmail: () => process.env.ADMIN_EMAIL?.trim().toLowerCase(),
   mailFrom: () => required("MAIL_FROM"),
   paystackKey: () => process.env.PAYSTACK_SECRET_KEY,
   paystackWebhookSecret: () => process.env.PAYSTACK_WEBHOOK_SECRET,
@@ -29,3 +39,10 @@ export const siteOrigins = () => [
   siteUrl(),
   ...[process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map((host) => `https://${host}`),
 ];
+
+/** The names of settings that are still empty. Used by /api/health. */
+export function missingSettings() {
+  const needed = ["MONGODB_URI", "BETTER_AUTH_SECRET", "NEXT_PUBLIC_SITE_URL", "SMTP_HOST", "MAIL_FROM", "CRON_SECRET"];
+  if (process.env.NEXT_PUBLIC_PAID_PLANS === "1") needed.push("PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET");
+  return needed.filter((name) => !process.env[name]);
+}

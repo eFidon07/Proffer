@@ -160,6 +160,7 @@ export const announcement = z.object({
   live: z.boolean(), createdAt: time,
 }) satisfies z.ZodType<Announcement>;
 
+export const passwordOnly = z.object({ password: text(200) });
 export const planChoice = z.object({ plan });
 export const paymentReference = z.object({ reference: z.string().regex(/^PF-[0-9a-f]{24}$/) });
 export const refundRequest = z.object({ status: z.literal("refunding") });

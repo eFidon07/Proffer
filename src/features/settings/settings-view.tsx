@@ -13,6 +13,7 @@ import { currencies } from "@/lib/money";
 import type { CurrencyCode, Settings, TeamMember } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
+import { DataPanel } from "./data-panel";
 import { PlanPanel } from "./plan-panel";
 import { SaveBar } from "./save-bar";
 
@@ -46,6 +47,7 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
             <Field label="Email" className="sm:col-span-2"><Input type="email" value={s.email} onChange={(e) => set({ email: e.target.value })} /></Field>
           </div>
           <PasswordForm />
+          <DataPanel />
         </TabPanel>
 
         <TabPanel value="defaults">

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { Agreement } from "@/features/legal/agreement";
 import { auth } from "@/lib/api/auth";
 import { site } from "@/lib/site";
 import { AuthHeading, AuthMessage, FormError, linkClass, useSubmit } from "./auth-parts";
@@ -67,6 +68,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           </Field>
         )}
         {mode === "login" && <Link href="/forgot-password" className="inline-block text-sm font-medium text-brand-700 underline">Forgot your password?</Link>}
+        {mode === "signup" && <Agreement action={c.action} />}
         <FormError>{error}</FormError>
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "One moment" : c.action}</Button>
       </form>

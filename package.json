@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.9.0"
+    "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "next dev",
@@ -12,6 +12,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --env-file-if-exists=.env.local --test tests/*.test.mjs",
+    "check-setup": "node --env-file-if-exists=.env.local scripts/check-setup.mjs",
     "make-admin": "node --env-file-if-exists=.env.local scripts/make-admin.mjs"
   },
   "dependencies": {
@@ -25,6 +26,7 @@
     "@fontsource-variable/lora": "^6.0.0",
     "@fontsource-variable/source-serif-4": "^6.0.0",
     "@fontsource-variable/work-sans": "^6.0.0",
+    "@sentry/nextjs": "^11.29.0",
     "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.32",
     "clsx": "^2.1.1",

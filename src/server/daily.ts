@@ -4,6 +4,7 @@ import { dailyBilling } from "./billing";
 import { env } from "./env";
 import { HttpError } from "./http";
 import { dailyReminders } from "./reminders";
+import { report } from "./report";
 
 /** Stops before Vercel's limit of 300 seconds. What is left waits for the next run. */
 const TIME = 240_000;
@@ -29,12 +30,12 @@ export async function runDaily(req: Request) {
         looked[name] = (looked[name] ?? 0) + 1;
       } catch (e) {
         errors++;
-        console.error(`Daily job, ${name}:`, e);
+        report(`Daily job, ${name}:`, e);
       }
     }
   }
   await dailyBilling(each);
   await dailyReminders(each);
-  if (unfinished) console.error("The daily job ran out of time. The rest waits until tomorrow.");
+  if (unfinished) report("The daily job ran out of time. The rest waits until tomorrow.");
   return { looked, errors, unfinished };
 }

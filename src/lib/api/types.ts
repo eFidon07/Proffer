@@ -52,6 +52,8 @@ export interface Api {
   changePlan(plan: PlanId): Promise<PlanState>;
   /** Finds out how a payment went, after the person comes back from the payment page. */
   confirmPayment(reference: string): Promise<PaymentResult>;
+  /** Everything stored about a person, as a file. Admins can ask for someone else's. */
+  exportData(userId?: string): Promise<Blob>;
   /** Client-facing page. No sign-in, so return only what the client may see. */
   publicQuote(id: string): Promise<PublicQuote | null>;
   respond(id: string, response: ClientResponse): Promise<Quote>;

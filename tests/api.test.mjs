@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { PNG, browser, random, uid, ok, is, mailTo, tokenIn, signUp, draft, save, total, newQuote, sentQuote, accept, respond, site, start, stop } from "./helpers.mjs";
 
-before(() => start("proffer_test", 3399));
+before(() => start("proffer_test", 3399, { ADMIN_EMAIL: "First.Admin@a.example", PAYSTACK_SECRET_KEY: "", PAYSTACK_WEBHOOK_SECRET: "" }));
 after(stop);
 
 /* ---------- Sign-in ---------- */
@@ -382,6 +382,116 @@ test("admins: moderation, suspension, support, invitations and the audit log", a
     assert.ok(actions.includes(action), action);
   assert.ok(data.audit.every((a) => a.actor === "Owner of Proffer HQ"));
   assert.ok(data.metrics.totalUsers > 5 && data.metrics.quotesSent > 3);
+});
+
+/* ---------- Setup and privacy ---------- */
+
+test("the health page names what is missing, but no values", async () => {
+  const res = await browser()("GET", "/health");
+  // These tests sell plans without Paystack keys, so those two are missing.
+  assert.equal(res.status, 503);
+  assert.deepEqual(res.body, { ok: false, database: true, missing: ["PAYSTACK_SECRET_KEY", "PAYSTACK_WEBHOOK_SECRET"] });
+});
+
+test("the person in ADMIN_EMAIL becomes an admin once the address is confirmed", async () => {
+  const call = await signUp("first.admin@a.example", "HQ", { confirm: false });
+  is(403, await call("GET", "/data?scope=admin"));
+  is(401, await browser()("POST", "/admin/sign-in", { email: "first.admin@a.example", password: "correct horse" }));
+  await site.db.collection("user").updateOne({ email: "first.admin@a.example" }, { $set: { emailVerified: true } });
+  ok(await browser()("POST", "/admin/sign-in", { email: "first.admin@a.example", password: "correct horse" }));
+  ok(await call("GET", "/data?scope=admin"));
+});
+
+test("people can download everything stored about them, and nothing about others", async () => {
+  const [a, b] = [await signUp("export@a.example", "Export Ltd"), await signUp("export-other@a.example", "Other Ltd")];
+  const { brand } = ok(await a("GET", "/data?scope=app"));
+  const { logo } = ok(await a("PUT", "/data/brand", { ...brand, logo: PNG }));
+  const q = await sentQuote(a);
+  ok(await respond(browser(), q, accept(q)));
+  const other = await newQuote(b, { title: "Other's secret" });
+
+  const res = await a("GET", "/account/export");
+  const file = ok(res);
+  assert.match(res.headers.get("content-disposition"), /attachment/);
+  assert.equal(file.account.email, "export@a.example");
+  assert.match(file.account.termsVersion, /^\d{4}-\d\d-\d\d$/);
+  assert.ok(file.account.termsAcceptedAt && file.account.signIns.length);
+  assert.equal(file.business.brand.businessName, "Export Ltd");
+  assert.equal(file.quotations.length, 1);
+  assert.ok(file.quotations[0].signatureEvidence.ip);
+  assert.equal(file.images[logo], PNG);
+  const text = JSON.stringify(file);
+  for (const secret of [other.id, "Other's secret", "export-other", "password", "businessId"]) assert.ok(!text.includes(secret), secret);
+  is(401, await browser()("GET", "/account/export"));
+  is(403, await a("GET", "/admin/users/x/export"));
+});
+
+test("deleting an account removes the business, but not shared files or other people", async () => {
+  const [a, b] = [await signUp("bye@a.example", "Bye Ltd"), await signUp("stays@a.example", "Stays Ltd")];
+  const small = PNG.replace("AAAADUlEQVR42mNk", "AAAADUlEQVR42mNj");
+  const [mine, theirs] = [ok(await a("GET", "/data?scope=app")), ok(await b("GET", "/data?scope=app"))];
+  const shared = ok(await b("PUT", "/data/brand", { ...theirs.brand, logo: PNG })).logo;
+  ok(await a("PUT", "/data/brand", { ...mine.brand, logo: PNG }));
+  const image = mine.templates.find((t) => t.id === "tpl_web").blocks.concat({ id: uid("b"), type: "image", title: "", hidden: false, src: small });
+  const q = await newQuote(a, { blocks: image });
+  const own = q.blocks.at(-1).src;
+  assert.match(own, /^\/api\/files\//);
+  ok(await save(a, { ...q, status: "sent" }));
+  const user = await site.db.collection("user").findOne({ email: "bye@a.example" });
+  const id = String(user._id);
+  const { businessId } = await site.db.collection("members").findOne({ _id: id });
+  await site.db.collection("payments").insertOne({ _id: "PF-bye", businessId, userName: "Owner of Bye Ltd", plan: "pro", amount: 1, method: "", status: "paid", at: new Date().toISOString() });
+
+  await site.db.collection("businesses").updateOne({ _id: businessId }, { $set: { "settings.plan": "pro" } });
+  const seat = uid("tm");
+  ok(await a("PUT", `/data/team/${seat}`, { id: seat, name: "", email: "mate@a.example", role: "Editor", status: "invited" }));
+  const mate = browser();
+  ok(await mate("POST", `/auth/invitations/${tokenIn(await mailTo("mate@a.example", "accept-invitation"))}/accept`, { name: "Mate", password: "correct horse" }));
+  assert.equal(ok(await mate("GET", "/account/export")).business, undefined);
+
+  is(422, await a("POST", "/account/delete", { password: "wrong password" }));
+  is(422, await a("POST", "/account/delete", {}));
+  is(403, await a("POST", "/account/delete", { password: "correct horse" }, { Origin: "https://evil.example" }));
+  ok(await a("GET", "/data?scope=app"));
+  ok(await a("POST", "/account/delete", { password: "correct horse" }));
+  await mailTo("bye@a.example", "was deleted");
+  await mailTo("mate@a.example", "deleted the business");
+  // Team members keep their own accounts, with nothing of the old business in them.
+  const fresh = ok(await mate("GET", "/data?scope=app"));
+  assert.equal(fresh.quotes.length, 0);
+  assert.equal(fresh.me.access, "Owner");
+
+  is(401, await a("GET", "/data?scope=app"));
+  is(401, await browser()("POST", "/auth/sign-in/email", { email: "bye@a.example", password: "correct horse" }));
+  is(404, await browser()("GET", `/public/quotes/${q.id}`));
+  assert.equal((await fetch(site.url + own)).status, 404);
+  assert.equal((await fetch(site.url + shared)).status, 200);
+  for (const name of ["businesses", "members", "quotes", "clients", "catalogue", "templates", "invitations", "notices", "tickets"])
+    assert.equal(await site.db.collection(name).countDocuments({ $or: [{ businessId }, { userId: id }, { _id: { $in: [id, businessId] } }] }), 0, name);
+  for (const name of ["session", "account"]) assert.equal(await site.db.collection(name).countDocuments({ userId: user._id }), 0, name);
+  assert.equal((await site.db.collection("payments").findOne({ _id: "PF-bye" })).userName, "Deleted account");
+  ok(await b("GET", "/data?scope=app"));
+  await site.db.collection("payments").deleteOne({ _id: "PF-bye" });
+  // The address is free to use again.
+  await signUp("bye@a.example", "Bye Again");
+});
+
+test("admins can answer privacy requests, but cannot delete another admin", async () => {
+  const admin = await signUp("dpo@a.example", "HQ 2");
+  await site.db.collection("user").updateOne({ email: "dpo@a.example" }, { $set: { role: "admin" } });
+  const call = await signUp("forget@a.example", "Forget Ltd");
+  const { users } = ok(await admin("GET", "/data?scope=admin"));
+  const [me, them] = ["dpo@a.example", "forget@a.example"].map((e) => users.find((u) => u.email === e));
+  ok(await admin("PUT", `/data/users/${them.id}`, { ...them, note: "Asked by email" }));
+  assert.equal(ok(await admin("GET", `/admin/users/${them.id}/export`)).account.email, "forget@a.example");
+  is(403, await call("DELETE", `/data/users/${me.id}`));
+  is(403, await admin("DELETE", `/data/users/${me.id}`));
+  is(403, await admin("POST", "/account/delete", { password: "correct horse" }));
+  ok(await admin("DELETE", `/data/users/${them.id}`));
+  is(401, await call("GET", "/data?scope=app"));
+  is(404, await admin("GET", `/admin/users/${them.id}/export`));
+  const log = JSON.stringify(ok(await admin("GET", "/data?scope=admin")).audit);
+  assert.ok(log.includes("Deleted account") && !log.includes("Forget Ltd"));
 });
 
 test("repeated sign-in attempts are stopped", async () => {

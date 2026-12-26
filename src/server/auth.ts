@@ -24,6 +24,9 @@ function create() {
         businessName: { type: "string", required: false },
         // `input: false` means nobody can set these through a request.
         role: { type: "string", required: false, defaultValue: "user", input: false },
+        /** Which Terms and Privacy Policy the person agreed to, and when. */
+        termsVersion: { type: "string", required: false, input: false },
+        termsAcceptedAt: { type: "date", required: false, input: false },
         suspended: { type: "boolean", required: false, defaultValue: false, input: false },
       },
       // The address changes only when the link sent to the new one is used.
@@ -61,7 +64,9 @@ function create() {
         create: {
           before: async (user) => {
             const open = (await platform.findOne({ _id: "platform" }))?.signupsOpen ?? true;
-            if (open || (await invitations.findOne({ email: user.email, claimedAt: { $ne: null } }))) return;
+            if (open || (await invitations.findOne({ email: user.email, claimedAt: { $ne: null } })))
+              // The sign-up and invitation forms both say that going on means agreeing.
+              return { data: { ...user, termsVersion: site.legal.updated, termsAcceptedAt: new Date() } };
             throw new APIError("FORBIDDEN", { message: "New accounts are by invitation only at the moment." });
           },
         },

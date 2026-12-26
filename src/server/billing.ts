@@ -14,6 +14,7 @@ import { HttpError, limit } from "./http";
 import { sendMailLater } from "./mail";
 import { chargeCard, initialize, isFromPaystack, kobo, PaystackError, refund, verify, type Transaction } from "./paystack";
 import { requireAccess, type Session } from "./session";
+import { report } from "./report";
 
 /**
  * How paying works: people pay on Paystack's page for one month at a time. If they used a card that can
@@ -106,7 +107,7 @@ export async function startCheckout(s: Session, plan: PlanId): Promise<{ url: st
   } catch (e) {
     await d.payments.updateOne({ _id: reference }, { $set: { status: "abandoned" } });
     if (!(e instanceof PaystackError)) throw e;
-    console.error("Paystack could not open a checkout.", e);
+    report("Paystack could not open a checkout.", e);
     throw new HttpError(502, "The payment page could not be opened. Try again in a moment.");
   }
 }
@@ -183,10 +184,11 @@ export async function settle(reference: string): Promise<PaymentResult["status"]
   if (!t) return "failed";
   if (t.status !== "success") return ["failed", "abandoned", "reversed"].includes(t.status) ? "failed" : "pending";
   if (t.reference !== reference || t.currency !== "NGN" || t.amount < kobo(p.amount)) {
-    console.error(`Payment ${reference} does not match what was asked for. Check it on Paystack.`);
+    report(`Payment ${reference} does not match what was asked for. Check it on Paystack.`);
     return "failed";
   }
   const session = d.client.startSession();
+  let orphan = false;
   let bought: { plan: PlanId; billing: StoredBilling } | undefined;
   try {
     await session.withTransaction(async () => {
@@ -198,6 +200,7 @@ export async function settle(reference: string): Promise<PaymentResult["status"]
       );
       if (!claimed.modifiedCount) return;
       const b = await d.businesses.findOne({ _id: p.businessId }, { session });
+      orphan = !b;
       if (!b) return;
       bought = buy(b, p, t);
       await d.businesses.updateOne({ _id: b._id }, { $set: { "settings.plan": bought.plan, billing: bought.billing } }, { session });
@@ -205,6 +208,7 @@ export async function settle(reference: string): Promise<PaymentResult["status"]
   } finally {
     await session.endSession();
   }
+  if (orphan) await tellAdmins(d, `Payment ${reference} has no account`, `${formatMoney(p.amount)} was paid for an account that has since been deleted. Refund it under Plans and billing.`);
   if (bought) await tellOwner(d, p.businessId, `Payment received: ${formatMoney(p.amount)}. ${names[bought.plan]} is paid until ${formatDate(bought.billing.paidUntil)}`);
   return "paid";
 }

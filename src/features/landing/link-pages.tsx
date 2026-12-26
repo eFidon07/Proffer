@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
+import { Agreement } from "@/features/legal/agreement";
 import { auth, isBadLink, type Invitation } from "@/lib/api/auth";
 import { AuthHeading, AuthMessage, FormError, NewPasswordFields, linkClass, useSubmit } from "./auth-parts";
 
@@ -170,6 +171,7 @@ export function AcceptInvitation({ token }: { token: string }) {
         <Field label="Email" hint="The invitation is for this address."><Input type="email" value={invite.email} readOnly autoComplete="username" className="bg-panel" /></Field>
         <Field label="Full name"><Input name="name" required defaultValue={invite.name} autoComplete="name" /></Field>
         <NewPasswordFields />
+        <Agreement action={invite.role ? "Join the team" : "Open my account"} />
         <FormError>{error}</FormError>
         <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "One moment" : invite.role ? "Join the team" : "Open my account"}</Button>
       </form>

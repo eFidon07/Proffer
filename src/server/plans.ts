@@ -2,6 +2,7 @@ import "server-only";
 import { plans as starting } from "@/lib/content/plans";
 import type { Plan } from "@/lib/types";
 import { getDb, withId, type Db } from "./db";
+import { report } from "./report";
 
 const order = { free: 0, pro: 1, business: 2 };
 
@@ -13,7 +14,7 @@ export async function publicPlans() {
   try {
     return await plansOf(await getDb());
   } catch (e) {
-    console.error("The landing page could not read the plans.", e);
+    report("The landing page could not read the plans.", e);
     return starting;
   }
 }

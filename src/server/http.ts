@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import type { ZodType } from "zod";
 import { getDb } from "./db";
 import { siteOrigins } from "./env";
+import { report } from "./report";
 
 /** An error whose message is safe to show to the person using the app. */
 export class HttpError extends Error {
@@ -52,7 +53,7 @@ export function route<C>(handler: (req: Request, ctx: C) => Promise<unknown>, { 
       return result instanceof Response ? result : reply(200, result);
     } catch (e) {
       if (e instanceof HttpError) return reply(e.status, { message: e.message });
-      console.error(e);
+      report("A request failed.", e);
       return reply(500, { message: "Something went wrong on our side. Try again in a moment." });
     }
   };

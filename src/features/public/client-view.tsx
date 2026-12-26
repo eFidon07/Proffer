@@ -120,7 +120,7 @@ export function ClientView({ id, preview, print }: { id: string; preview: boolea
           </section>
         )}
         <footer className="no-print mt-8 flex flex-wrap justify-between gap-3 px-4 text-[13px] text-muted sm:px-0">
-          <span>Sent with {site.name}</span>
+          <span>Sent with {site.name}. <a href="/privacy#clients" target="_blank" className="underline">Privacy</a></span>
           <button type="button" className="underline" onClick={() => setPanel("report")}>Report this quotation</button>
         </footer>
       </main>
@@ -219,6 +219,7 @@ function AcceptForm({
         <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand-600" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         I accept this quotation from {business} and its terms, and I am allowed to do so.
       </label>
+      <p className="text-[13px] text-muted">As proof, {business} gets your name and the time. We also save your IP address and browser.</p>
       <Button type="submit" size="lg" className="w-full" disabled={!ready || busy}>{busy ? "Accepting" : "Accept and sign"}</Button>
     </form>
   );
