@@ -133,7 +133,8 @@ src/
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
 netlify/functions/daily.mts   Starts the daily job
-netlify.toml               Build settings
+netlify.toml               Build settings for the live site
+vercel.json                Settings for staging
 scripts/                   check-setup, make-admin, and backup and restore
 .github/workflows/         The checks that run on every push
 tests/                     Backend tests
@@ -296,20 +297,51 @@ NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://lo
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 ```
 
+## Branches and releases
+
+| Branch | What happens on a push | Site |
+| --- | --- | --- |
+| Any other branch | GitHub runs the checks | None |
+| `main` | GitHub runs the checks. If they pass, it moves `staging` to the same commit | None |
+| `staging` | Vercel deploys it. GitHub does the pushing, so never commit here yourself | Staging, for testing |
+| `production` | Netlify deploys it | Live, for customers |
+
+**To release**, try the change on staging, then send exactly that version live:
+
+```bash
+git fetch origin
+git push origin origin/staging:production
+```
+
+If it goes wrong, open **Deploys** in Netlify, choose the last good one and publish it. Then fix the problem on `main`. Never commit to `production` directly, or the next release is refused.
+
+## Set up staging on Vercel
+
+Vercel's free plan does not allow commercial use, so staging is only for your own testing. Customers belong on Netlify.
+
+1. Import the repository into Vercel. Under **Settings > Environments > Production**, set the branch to `staging`. Vercel calls it "Production", but it is only your test site.
+2. Add the values from `.env.example`. **These must differ from the live site:**
+   - `MONGODB_URI`: the same cluster is fine, with another database name, such as `/proffer_staging`. Never use the live one, because testing would change real quotations.
+   - `BETTER_AUTH_SECRET` and `CRON_SECRET`: make new ones.
+   - `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET`: test keys only.
+3. Deploy, then open `/api/health` on the staging address.
+
+`vercel.json` stops Vercel from building other branches, and asks search engines to ignore staging. Reminders and renewals do not run there by themselves. To try them, [run the daily job by hand](#the-daily-job) with staging's address and `CRON_SECRET`.
+
 ## Deploy to Netlify
 
 `netlify.toml` holds the build settings, and Netlify adds its Next.js support by itself.
 
 1. **Database:** in Atlas, create a cluster in **AWS, N. Virginia (us-east-1)**. Netlify's free plan runs the site in Ohio, and a database far away makes every page slow. Create a database user with a long random password, and allow access from anywhere (`0.0.0.0/0`), because Netlify's addresses change.
 2. **Values:** fill in a copy of `.env.example`. You do not need the live address: Netlify gives it to the build, and links follow when you add a domain and deploy again. Try it with `npm run check-setup`.
-3. **Project:** in Netlify, import the repository from GitHub and choose the `main` branch. Add the values **before the first deploy**. Pasting the whole file works.
+3. **Project:** in Netlify, import the repository from GitHub and choose `production` as the branch to deploy. If the project already exists, change the production branch under **Project configuration**, in **Branches and deploy contexts**. Add the values **before the first deploy**. Pasting the whole file works.
 4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `SENTRY_AUTH_TOKEN`, `CLOUDINARY_API_SECRET` and `R2_SECRET_ACCESS_KEY`, and `SMTP_PASSWORD` if you use it. Leave out the ones you have not filled in. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
 5. **Previews:** give Deploy Previews a different `MONGODB_URI`, so they never touch real data, or turn them off.
 6. **Check:** deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a value, deploy again.
 7. **Admin:** sign up with the address in `ADMIN_EMAIL` and confirm it.
 8. **Daily job:** under **Logs > Functions**, open `daily` and choose **Run now**. The log should say `Daily job: 200`.
 
-**Watch the credits.** The free plan allows commercial use and gives 300 credits a month. Each live deploy takes 15, and visits take some too. When they run out, **the whole site goes offline** until the next month or an upgrade. So merge finished work into `main` in batches, and move to a paid plan before customers depend on the site.
+**Watch the credits.** The free plan allows commercial use and gives 300 credits a month. Each live deploy takes 15, and visits take some too. When they run out, **the whole site goes offline** until the next month or an upgrade. Pushes to `main` and `staging` cost nothing here, so release to `production` in batches, and move to a paid plan before customers depend on the site.
 
 Limits the code already works within: 60 seconds for a request, 30 for a scheduled function, 6 MB for what is sent, and 20 MB for an answer.
 

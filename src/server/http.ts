@@ -61,7 +61,7 @@ export function route<C>(handler: (req: Request, ctx: C) => Promise<unknown>, { 
 
 /**
  * The visitor's address. Netlify gives it separately, because visitors can write anything into the header.
- * Elsewhere, the proxy in front of the site must replace the header.
+ * Vercel replaces the header itself. Elsewhere, the proxy in front of the site must replace the header.
  */
 export function clientIp(req: Request) {
   const { Netlify } = globalThis as { Netlify?: { context?: { ip?: string } | null } };

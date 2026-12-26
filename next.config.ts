@@ -2,17 +2,25 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
-/** The site's own address. Netlify knows it, so it is needed only elsewhere. A localhost address copied from a computer is ignored there. */
-function siteAddress() {
+/**
+ * Netlify runs the live site and Vercel runs staging. Both know the site's address, so NEXT_PUBLIC_SITE_URL is
+ * needed only elsewhere. A localhost address copied from a computer is ignored on both.
+ */
+function siteAddress(known = "") {
   const given = process.env.NEXT_PUBLIC_SITE_URL ?? "";
-  return process.env.NETLIFY && (!given || /^https?:\/\/localhost\b/.test(given)) ? process.env.URL : given;
+  return !given || /^https?:\/\/localhost\b/.test(given) ? known : given;
+}
+
+/** What the host says about this deploy. Netlify says it only while building, so it is written into the code here. */
+function deploy(): Record<string, string | undefined> {
+  const { NETLIFY, VERCEL, CONTEXT, URL, DEPLOY_PRIME_URL, DEPLOY_URL, VERCEL_PROJECT_PRODUCTION_URL: main, VERCEL_URL } = process.env;
+  if (NETLIFY) return { DEPLOY_CONTEXT: CONTEXT, DEPLOY_PRIME_URL, DEPLOY_URL, NEXT_PUBLIC_SITE_URL: siteAddress(URL) };
+  if (VERCEL) return { DEPLOY_CONTEXT: "staging", ...(VERCEL_URL && { DEPLOY_URL: `https://${VERCEL_URL}` }), NEXT_PUBLIC_SITE_URL: siteAddress(main && `https://${main}`) };
+  return {};
 }
 
 const nextConfig: NextConfig = {
-  // Netlify says which deploy this is only while building, so it is written into the server code here.
-  env: process.env.NETLIFY
-    ? { DEPLOY_CONTEXT: process.env.CONTEXT, DEPLOY_PRIME_URL: process.env.DEPLOY_PRIME_URL, DEPLOY_URL: process.env.DEPLOY_URL, NEXT_PUBLIC_SITE_URL: siteAddress() }
-    : {},
+  env: deploy(),
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

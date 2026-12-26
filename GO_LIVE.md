@@ -20,6 +20,8 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 - [x] **[Backend]** Send email through Resend, with only its key.
 - [ ] **[Business]** Create a Cloudinary account and add its three values, so images do not fill the database. Later, add R2 the same way.
 - [ ] **[Backend]** Add every value in `.env.example` to Netlify **before the first deploy**, and mark only the real secrets as secret. Do not set `DEMO_BUILD` for the live site. Use a separate database for Deploy Previews, or turn them off.
+- [x] **[Backend]** Create the `staging` and `production` branches. `main` moves `staging` when the checks pass, and only a push to `production` changes the live site.
+- [ ] **[Business]** Link `production` to Netlify and `staging` to Vercel, with a separate database and Paystack test keys for staging. The README has the steps.
 - [x] **[Backend]** Prepare the app for Netlify: build settings, the daily job, visitor addresses, and its time and size limits.
 - [ ] **[Backend]** After the first deploy, run the `daily` function once by hand and check that its log says `200`.
 - [x] **[Backend]** Make everything start from environment variables alone, with `npm run check-setup` and `/api/health` to show what is missing.
@@ -139,7 +141,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [ ] **[UI]** Test with a screen reader, and use the whole editor by keyboard.
 - [ ] **[UI]** Try it on a slow phone connection.
 - [x] **[UI + Backend]** Run lint, type check, build and tests automatically on every push.
-- [ ] **[Business]** Optional: in GitHub, protect `main` so that nothing merges until the checks pass.
+- [ ] **[Business]** Optional: in GitHub, protect `main` and `production` so that nothing reaches them until the checks pass.
 
 ### Launch readiness
 

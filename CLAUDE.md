@@ -2,7 +2,7 @@
 
 # Proffer
 
-Quotation builder: user app, client signing page and admin console. The UI and the backend (Next.js routes, MongoDB, Better Auth, hosted on Netlify) are both in this project. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
+Quotation builder: user app, client signing page and admin console. The UI and the backend (Next.js routes, MongoDB, Better Auth, hosted on Netlify, with staging on Vercel) are both in this project. Read `README.md` for structure and `GO_LIVE.md` for what is left before launch.
 
 ## Commands
 
@@ -31,6 +31,7 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Server problems go through `report()` in `src/server/report.ts`. Never send personal data to the error tracker.
 - When you store something new about people, add it to export and delete in `src/server/privacy.ts` and to `src/app/privacy/page.tsx`.
 - Name branches after the work in them, such as `legal-pages-error-tracking-and-data-privacy`. Never use "claude" or random words in a branch name.
+- Work reaches people in this order: a branch, `main`, `staging` (moved by GitHub after the checks pass, shown on Vercel), then `production` (live on Netlify). Never commit to `staging` or `production`. Push to `production` only when the user asks for a release.
 - Tick off or update items in `GO_LIVE.md` when work changes them.
 
 ## Next up
