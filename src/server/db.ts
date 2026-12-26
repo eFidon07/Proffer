@@ -1,0 +1,180 @@
+import "server-only";
+import { attachDatabasePool } from "@vercel/functions";
+import { MongoClient, type Binary, type ObjectId } from "mongodb";
+import { plans } from "@/lib/content/plans";
+import { seedTemplates } from "@/lib/content/templates";
+import { currencies } from "@/lib/money";
+import type {
+  Announcement, AuditEntry, Brand, CatalogueItem, Client, CurrencyCode, Notice, Payment, Plan, PlanId, Platform, Quote, Report, Settings,
+  TeamMember, Template, Ticket,
+} from "@/lib/types";
+import { env } from "./env";
+
+/** Records keep the id the UI gave them, as Mongo's `_id`. */
+export type Stored<T extends { id: string }> = Omit<T, "id"> & { _id: string };
+type Owned<T extends { id: string }> = Stored<T> & { businessId: string };
+
+export type Role = TeamMember["role"];
+
+export interface Business {
+  _id: string;
+  brand: Brand;
+  /** The settings a whole business shares. Personal ones are on the member. */
+  settings: Omit<Settings, "fullName" | "email" | "role" | "notify">;
+  suspended: boolean;
+  country: string;
+  /** Written by admins. Never shown to the business. */
+  staffNote: string;
+  createdAt: string;
+}
+
+export interface Member {
+  /** The user's id, so a person belongs to one business. */
+  _id: string;
+  /** The id the Team screen uses. */
+  teamId: string;
+  businessId: string;
+  access: Role;
+  jobTitle: string;
+  notify: Settings["notify"];
+  removed: boolean;
+}
+
+export interface StoredInvitation {
+  /** SHA-256 of the token in the email, so the database alone cannot be used to accept one. */
+  _id: string;
+  /** The id the Team or Users screen uses. */
+  publicId: string;
+  /** Null when an admin invited someone to open their own account. */
+  businessId: string | null;
+  access: "Editor" | "Viewer" | null;
+  email: string;
+  name: string;
+  business: string;
+  country: string;
+  plan: PlanId;
+  createdAt: string;
+  expiresAt: Date;
+  claimedAt: string | null;
+}
+
+export type StoredQuote = Owned<Quote> & {
+  /** Goes up on every write, including client responses. Stops two writes overwriting each other. */
+  version: number;
+  /** The last person to change the content. */
+  editedBy: string;
+  sentAt?: string;
+  /** Taken down by an admin after a report. */
+  removed?: boolean;
+  /** Kept with a client's signature, in case it is ever questioned. */
+  evidence?: { total: number; revision: number; ip: string; userAgent: string };
+};
+
+/** Managed by Better Auth. Only the fields used here are listed. */
+export interface AuthUser {
+  _id: ObjectId;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  createdAt: Date;
+  businessName?: string;
+  role?: string;
+  suspended?: boolean;
+}
+
+function connect() {
+  const client = new MongoClient(env.mongoUri(), { appName: "proffer", ignoreUndefined: true, maxIdleTimeMS: 5000 });
+  attachDatabasePool(client);
+  const db = client.db();
+  return {
+    client,
+    db,
+    users: db.collection<AuthUser>("user"),
+    sessions: db.collection<{ userId: ObjectId; updatedAt: Date }>("session"),
+    businesses: db.collection<Business>("businesses"),
+    members: db.collection<Member>("members"),
+    invitations: db.collection<StoredInvitation>("invitations"),
+    quotes: db.collection<StoredQuote>("quotes"),
+    clients: db.collection<Owned<Client>>("clients"),
+    catalogue: db.collection<Owned<CatalogueItem>>("catalogue"),
+    /** `businessId` is null for the shared library. */
+    templates: db.collection<Stored<Template> & { businessId: string | null }>("templates"),
+    notices: db.collection<Stored<Notice> & { userId: string }>("notices"),
+    tickets: db.collection<Stored<Ticket> & { userId: string }>("tickets"),
+    reports: db.collection<Stored<Report> & { quoteId: string }>("reports"),
+    payments: db.collection<Stored<Payment>>("payments"),
+    audit: db.collection<Stored<AuditEntry>>("audit"),
+    announcements: db.collection<Stored<Announcement>>("announcements"),
+    plans: db.collection<Omit<Plan, "id"> & { _id: PlanId }>("plans"),
+    platform: db.collection<Platform & { _id: "platform" }>("platform"),
+    files: db.collection<{ _id: string; type: string; data: Binary; createdAt: Date }>("files"),
+    limits: db.collection<{ _id: string; count: number; expiresAt: Date }>("limits"),
+    meta: db.collection<{ _id: string; version: number }>("meta"),
+  };
+}
+
+export type Db = ReturnType<typeof connect>;
+
+/** Raise this when `prepare` changes, so it runs again on the next start. */
+const SCHEMA = 1;
+
+/** Creates indexes and first records. Safe to run twice at once. */
+async function prepare(d: Db) {
+  if ((await d.meta.findOne({ _id: "schema" }))?.version === SCHEMA) return;
+  await Promise.all([
+    d.quotes.createIndex({ businessId: 1, createdAt: -1 }),
+    d.quotes.createIndex({ businessId: 1, number: 1 }, { unique: true, partialFilterExpression: { number: { $gt: "" } } }),
+    d.quotes.createIndex({ sentAt: 1 }),
+    d.members.createIndex({ businessId: 1 }),
+    d.invitations.createIndex({ businessId: 1 }),
+    d.invitations.createIndex({ email: 1 }),
+    d.invitations.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    d.clients.createIndex({ businessId: 1 }),
+    d.catalogue.createIndex({ businessId: 1 }),
+    d.templates.createIndex({ businessId: 1 }),
+    d.notices.createIndex({ userId: 1, at: -1 }),
+    d.tickets.createIndex({ userId: 1 }),
+    d.audit.createIndex({ at: -1 }),
+    d.sessions.createIndex({ userId: 1 }),
+    d.limits.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+  ]);
+  const first = <T extends { id: string }>({ id, ...rest }: T) => ({
+    updateOne: { filter: { _id: id }, update: { $setOnInsert: rest }, upsert: true },
+  });
+  // The starting records go in once. After that, admins own them, so a deleted template stays deleted.
+  if (!(await d.platform.findOne({ _id: "platform" }))) {
+    await Promise.all([
+      d.templates.bulkWrite(seedTemplates().map((t) => first({ ...t, uses: 0, businessId: null })) as never),
+      d.plans.bulkWrite(plans.map(first) as never),
+    ]);
+    await d.platform.updateOne(
+      { _id: "platform" },
+      {
+        $setOnInsert: {
+          signupsOpen: true, maintenance: false, requireEmailVerification: true, drawnSignatures: true, whatsappSharing: true,
+          clientMessages: true, trialDays: 0, currencies: Object.keys(currencies) as CurrencyCode[],
+        },
+      },
+      { upsert: true },
+    );
+  }
+  await d.meta.updateOne({ _id: "schema" }, { $set: { version: SCHEMA } }, { upsert: true });
+}
+
+// Kept on `globalThis` so that hot reloads in development reuse one connection.
+const cache = globalThis as unknown as { profferDb?: Db; profferReady?: Promise<void> };
+
+/** Without waiting for `prepare`. For Better Auth, which needs the database when it is created. */
+export const connection = () => (cache.profferDb ??= connect());
+
+export async function getDb() {
+  const d = connection();
+  cache.profferReady ??= prepare(d).catch((e: unknown) => {
+    cache.profferReady = undefined;
+    throw e;
+  });
+  await cache.profferReady;
+  return d;
+}
+
+export const withId = <T extends { _id: string }>({ _id, ...rest }: T) => ({ id: _id as T["_id"], ...rest });

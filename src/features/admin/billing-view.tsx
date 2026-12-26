@@ -13,7 +13,6 @@ import { formatMoney } from "@/lib/money";
 import type { Payment, Plan } from "@/lib/types";
 import { plural } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 import { planNames } from "./users-view";
 
 const state = { paid: { label: "Paid", tone: "good" }, failed: { label: "Failed", tone: "bad" }, refunded: { label: "Refunded", tone: "neutral" } } as const;
@@ -31,7 +30,6 @@ export function BillingView() {
   // INTEGRATION: refunds and retries should go through your payment provider.
   const settle = async (p: Payment, status: Payment["status"], action: string) => {
     if (await put("payments", { ...p, status })) {
-      audit("Billing", action, p.id);
       toast.success(`${action}: ${p.id}`);
     }
   };
@@ -83,7 +81,7 @@ export function BillingView() {
             className="grid gap-4 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
-              void put("plans", { ...editing, features: editing.features.map((f) => f.trim()).filter(Boolean) }).then((ok) => { if (ok) { audit("Billing", "Edited plan", editing.name); toast.success("Plan saved"); } });
+              void put("plans", { ...editing, features: editing.features.map((f) => f.trim()).filter(Boolean) }).then((ok) => { if (ok) { toast.success("Plan saved"); } });
               setOpen(false);
             }}
           >

@@ -8,7 +8,6 @@ import { Modal, useConfirm } from "@/components/ui/overlay";
 import { formatDateTime, timeAgo } from "@/lib/dates";
 import type { Report } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 
 const state = { open: { label: "Open", tone: "warn" }, cleared: { label: "Cleared", tone: "good" }, removed: { label: "Quotation removed", tone: "bad" } } as const;
 
@@ -25,7 +24,6 @@ export function ReportsView() {
 
   const close = async (x: Report, status: "cleared" | "removed") => {
     if (!(await put("reports", { ...x, status }))) return;
-    audit("Moderation", status === "cleared" ? "Cleared report" : "Removed quotation", x.quoteNumber);
     toast.success(status === "cleared" ? "Report cleared" : "Quotation removed");
     setOpenId("");
   };
@@ -67,7 +65,7 @@ export function ReportsView() {
               {[["Reported by", r.reportedBy], ["Received", formatDateTime(r.at)], ["Business owner", r.ownerEmail], ["Other reports", String(reports.filter((x) => x.ownerEmail === r.ownerEmail && x.id !== r.id).length)]].map(([k, v]) => <div key={k} className="grid grid-cols-[8rem_1fr] gap-3"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>)}
             </dl>
             {owner && owner.status === "active" && (
-              <Button variant="danger-quiet" className="-ml-4" onClick={() => ask({ title: `Suspend ${owner.business}?`, body: "They cannot sign in, and all their client links stop working until you restore the account.", action: "Suspend account", danger: true, run: () => void put("users", { ...owner, status: "suspended" }).then((ok) => { if (ok) { audit("Users", "Suspended account", owner.business); toast.success("Account suspended"); } }) })}>Suspend this business</Button>
+              <Button variant="danger-quiet" className="-ml-4" onClick={() => ask({ title: `Suspend ${owner.business}?`, body: "They cannot sign in, and all their client links stop working until you restore the account.", action: "Suspend account", danger: true, run: () => void put("users", { ...owner, status: "suspended" }).then((ok) => { if (ok) { toast.success("Account suspended"); } }) })}>Suspend this business</Button>
             )}
             {owner?.status === "suspended" && <p className="text-muted">This business is already suspended.</p>}
           </div>

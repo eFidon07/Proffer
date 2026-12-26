@@ -19,6 +19,6 @@ export default function config(phase: string) {
   // `next typegen`, part of the type check, also reports itself as a production build.
   const building = phase === PHASE_PRODUCTION_BUILD && !process.argv.includes("typegen");
   if (building && !process.env.NEXT_PUBLIC_API_URL && process.env.DEMO_BUILD !== "1")
-    throw new Error("NEXT_PUBLIC_API_URL is not set. Set it to your backend's address, or set DEMO_BUILD=1 to build a demo on purpose.");
+    throw new Error("NEXT_PUBLIC_API_URL is not set. Set it to /api, or set DEMO_BUILD=1 to build a demo on purpose.");
   return nextConfig;
 }

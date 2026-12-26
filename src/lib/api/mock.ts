@@ -1,13 +1,14 @@
-import type { Activity, Database, Quote } from "../types";
+import type { Activity, CollectionName, Database, Quote, RecordName, Template } from "../types";
 import { seedDatabase } from "../mock/seed";
 import { now } from "../dates";
 import { uid } from "../utils";
 import { statusOf, totals } from "../money";
+import { describeChange } from "../audit";
 import { scopes, type Api } from "./types";
 
 /** A pretend backend kept in localStorage, so the whole UI can be used before integration. */
-const KEY = "proffer-demo-v2";
-const OLD_KEY = "proffer-demo-v1";
+const KEY = "proffer-demo-v3";
+const OLD_KEYS = ["proffer-demo-v1", "proffer-demo-v2"];
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 let memory: Database | null = null;
@@ -22,7 +23,7 @@ function read(): Database {
   if (!memory) {
     memory = seedDatabase();
     try {
-      localStorage.removeItem(OLD_KEY);
+      OLD_KEYS.forEach((k) => localStorage.removeItem(k));
     } catch {
       /* storage blocked */
     }
@@ -50,6 +51,15 @@ export function resetDemo() {
   }
 }
 
+/** Records admin changes, as the real backend does. */
+function log(db: Database, name: CollectionName | RecordName, before: unknown, after: unknown) {
+  const adminOnly = ["users", "reports", "announcements", "plans", "platform"].includes(name);
+  const template = (before ?? after) as Partial<Template>;
+  if (!adminOnly && name !== "tickets" && !(name === "templates" && !template.own)) return;
+  const entry = describeChange(name, before, after);
+  if (entry) db.audit.unshift({ id: uid("au"), actor: db.me.name, ...entry, at: now() });
+}
+
 export const mockApi: Api = {
   async load(scope) {
     await wait();
@@ -61,10 +71,16 @@ export const mockApi: Api = {
     const db = read();
     const list = db[collection] as { id: string }[];
     const at = list.findIndex((x) => x.id === item.id);
+    log(db, collection, list[at], item);
     if (at >= 0) list[at] = item;
-    else list.unshift(item);
+    else if (collection === "quotes") {
+      const s = db.settings;
+      list.unshift({ ...(item as Quote), number: `${s.numberPrefix}${s.nextNumber++}` } as Quote);
+    } else list.unshift(item);
+    const stored = structuredClone(list.find((x) => x.id === item.id)) as typeof item;
     write(db);
     await wait(150);
+    return stored;
   },
 
   async remove(collection, id) {
@@ -73,16 +89,32 @@ export const mockApi: Api = {
     const at = list.findIndex((x) => x.id === id);
     if (collection === "quotes" && db.quotes[at]?.status === "accepted")
       throw new Error("Accepted quotations are kept as a record. Archive it instead.");
-    if (at >= 0) list.splice(at, 1);
+    if (at >= 0) log(db, collection, list.splice(at, 1)[0], undefined);
     write(db);
     await wait(150);
   },
 
   async saveRecord(name, value) {
     const db = read();
+    log(db, name, db[name], value);
     Object.assign(db, { [name]: value });
     write(db);
     await wait(150);
+  },
+
+  async emailQuote(id, { to, validUntil }) {
+    await wait(300);
+    const db = read();
+    const q = db.quotes.find((x) => x.id === id);
+    if (!q) throw new Error("This quotation no longer exists.");
+    const first = q.status === "draft" || !!validUntil;
+    if (first) q.status = "sent";
+    if (validUntil) Object.assign(q, { validUntil, revision: q.revision + 1 });
+    q.brand ??= db.brand;
+    q.activity.unshift({ id: uid("ac"), kind: first ? "sent" : "reminder", text: `Sent to ${to}`, at: now() });
+    q.updatedAt = now();
+    write(db);
+    return structuredClone(q);
   },
 
   async publicQuote(id) {

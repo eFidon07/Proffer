@@ -17,7 +17,6 @@ import { copyContent } from "@/lib/quotes";
 import type { Template } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 
 export function AdminTemplatesView() {
   const templates = useData("templates").filter((t) => !t.own);
@@ -31,13 +30,11 @@ export function AdminTemplatesView() {
 
   const change = async (t: Template, patch: Partial<Template>, action: string) => {
     if (!(await put("templates", { ...t, ...patch }))) return;
-    audit("Templates", action, t.name);
     toast.success(`${action}: ${t.name}`);
   };
   const copy = (from: Template, name: string) => {
     const t: Template = { ...from, ...copyContent(from), id: uid("tpl"), name, published: false, featured: false, uses: 0, updatedAt: now() };
     void put("templates", t);
-    audit("Templates", "Created template", name);
     router.push(`/admin/templates/${t.id}/edit`);
   };
   const blank = templates.find((t) => t.id === "tpl_blank") ?? templates[0];
@@ -75,7 +72,7 @@ export function AdminTemplatesView() {
                     <MenuItem disabled={!t.published} onClick={() => void change(t, { featured: !t.featured }, t.featured ? "Removed from featured" : "Featured template")}>{t.featured ? <><StarOff /> Stop featuring</> : <><Star /> Feature</>}</MenuItem>
                     <MenuItem onClick={() => copy(t, `${t.name} (copy)`)}><Copy /> Duplicate</MenuItem>
                     <MenuSeparator />
-                    <MenuItem danger onClick={() => ask({ title: `Delete “${t.name}”?`, body: `It has been used ${t.uses.toLocaleString("en")} times. Quotations made from it are not affected.`, action: "Delete template", danger: true, run: () => void remove("templates", t.id).then((ok) => { if (ok) { audit("Templates", "Deleted template", t.name); toast.success("Template deleted"); } }) })}><Trash2 /> Delete</MenuItem>
+                    <MenuItem danger onClick={() => ask({ title: `Delete “${t.name}”?`, body: `It has been used ${t.uses.toLocaleString("en")} times. Quotations made from it are not affected.`, action: "Delete template", danger: true, run: () => void remove("templates", t.id).then((ok) => { if (ok) { toast.success("Template deleted"); } }) })}><Trash2 /> Delete</MenuItem>
                   </Menu>
                 </Td>
               </tr>

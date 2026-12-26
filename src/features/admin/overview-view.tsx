@@ -2,16 +2,19 @@
 
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { Bars, ShareBars } from "@/components/charts/bars";
 import { PageHeader, Section, StatRow } from "@/components/ui/misc";
 import { timeAgoInline } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import { plural } from "@/lib/utils";
-import { useData } from "@/stores/app-store";
+import { useApp, useData } from "@/stores/app-store";
 
 const count = (n: number) => n.toLocaleString("en");
 
 export function OverviewView() {
+  // The server writes the log, so fetch what was added since the last load.
+  useEffect(() => void useApp.getState().load("admin", { silent: true }), []);
   const m = useData("metrics");
   const templates = useData("templates").filter((t) => !t.own);
   const reports = useData("reports").filter((r) => r.status === "open");

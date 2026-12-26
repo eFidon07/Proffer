@@ -13,7 +13,6 @@ import { now } from "@/lib/dates";
 import { currencies } from "@/lib/money";
 import type { CurrencyCode, Template } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 
 type Draft = Template & DocumentMeta;
 
@@ -33,7 +32,7 @@ function TemplateEditor({ id }: { id: string }) {
 
   const toggle = async () => {
     const latest = useApp.getState().data.templates.find((x) => x.id === id)!;
-    if (await useApp.getState().put("templates", { ...latest, published: !latest.published })) audit("Templates", latest.published ? "Hid template" : "Published template", latest.name);
+    await useApp.getState().put("templates", { ...latest, published: !latest.published });
   };
 
   return (

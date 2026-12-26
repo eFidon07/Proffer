@@ -91,13 +91,14 @@ function NavLinks({ side, onNavigate }: { side: Side; onNavigate?: () => void })
 }
 
 function SidebarBody({ side, onNavigate }: { side: Side; onNavigate?: () => void }) {
+  const readOnly = useApp((s) => s.data.me?.access === "Viewer");
   return (
     <>
       <div className="px-2">
         <Link href={side === "admin" ? "/admin" : "/dashboard"} onClick={onNavigate}><Logo light={side === "admin"} /></Link>
         {side === "admin" && <p className="mt-1 pl-10 text-[13px] text-brand-200">Admin console</p>}
       </div>
-      {side === "app" && (
+      {side === "app" && !readOnly && (
         <ButtonLink href="/quotes/new" onClick={onNavigate} className="mt-6 w-full"><Plus /> New quotation</ButtonLink>
       )}
       <div className="mt-5 flex min-h-0 flex-1 flex-col">
@@ -173,14 +174,14 @@ async function signOut(side: Side) {
 
 function UserMenu({ side }: { side: Side }) {
   const settings = useApp((s) => s.data.settings);
-  const name = side === "admin" ? "Admin User" : (settings?.fullName ?? "Account");
+  const me = useApp((s) => s.data.me);
+  const name = (side === "app" && settings?.fullName) || me?.name || "Account";
   return (
     <Menu trigger={<button type="button" aria-label="Account menu" className="rounded-full"><Avatar name={name} /></button>}>
       <div className="px-2.5 pt-2 pb-1.5 text-sm"><p className="font-medium">{name}</p>{side === "app" && <p className="text-[13px] text-muted">{settings?.email}</p>}</div>
       <MenuSeparator />
       {side === "app" && <MenuItem href="/settings"><Settings /> Settings</MenuItem>}
-      {/* Show this only to admins once your session is connected. */}
-      <MenuItem href={side === "app" ? "/admin" : "/dashboard"}><ShieldCheck /> {side === "app" ? "Admin console" : "Switch to user app"}</MenuItem>
+      {me?.admin && <MenuItem href={side === "app" ? "/admin" : "/dashboard"}><ShieldCheck /> {side === "app" ? "Admin console" : "Switch to user app"}</MenuItem>}
       {isDemo && <MenuItem onClick={() => void import("@/lib/api/mock").then((m) => { m.resetDemo(); window.location.reload(); })}><RotateCcw /> Reset demo data</MenuItem>}
       <MenuSeparator />
       <MenuItem onClick={() => void signOut(side)}><LogOut /> Sign out</MenuItem>

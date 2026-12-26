@@ -1,15 +1,17 @@
 "use client";
 
 import { Download } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SearchInput, Select } from "@/components/ui/field";
 import { EmptyState, PageHeader, Table, Td, Th } from "@/components/ui/misc";
 import { formatDateTime } from "@/lib/dates";
 import { downloadCsv } from "@/lib/utils";
-import { useData } from "@/stores/app-store";
+import { useApp, useData } from "@/stores/app-store";
 
 export function AuditView() {
+  // The server writes the log, so fetch what was added since the last load.
+  useEffect(() => void useApp.getState().load("admin", { silent: true }), []);
   const log = useData("audit");
   const [query, setQuery] = useState("");
   const [area, setArea] = useState("");

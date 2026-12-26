@@ -18,6 +18,14 @@ const copy: Record<Mode, { title: string; lead: string; action: string }> = {
   admin: { title: "Admin sign in", lead: `For ${site.name} staff.`, action: "Sign in" },
 };
 
+/** The page someone wanted before they were asked to sign in. Only pages on this site are allowed. */
+function nextPage() {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next) return null;
+  const url = new URL(next, window.location.origin);
+  return url.origin === window.location.origin ? url.pathname + url.search : null;
+}
+
 export function AuthForm({ mode }: { mode: Mode }) {
   const router = useRouter();
   const [sentTo, setSentTo] = useState("");
@@ -43,7 +51,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
           }
           if (mode === "signup") await auth.signUp({ name: v("name"), business: v("business"), email: v("email"), password: v("password") });
           else await auth.signIn({ email: v("email"), password: v("password"), admin: mode === "admin" });
-          router.push(mode === "admin" ? "/admin" : mode === "signup" ? "/brand" : "/dashboard");
+          router.push(mode === "signup" ? "/brand" : (nextPage() ?? (mode === "admin" ? "/admin" : "/dashboard")));
         })}
       >
         {mode === "signup" && (

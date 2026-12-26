@@ -71,7 +71,7 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
               ["message", "A client asks a question", ""],
               ["expiring", "A quotation is about to expire", "Two days before the validity date"],
               ["product", "Product news", "At most once a month"],
-            ] as const).map(([k, label, hint]) => (
+            ] as const).filter(([k]) => k !== "expiring" || features.reminders).map(([k, label, hint]) => (
               <Switch key={k} label={label} hint={hint || undefined} checked={s.notify[k]} onChange={(v) => set({ notify: { ...s.notify, [k]: v } })} />
             ))}
           </div>
@@ -97,7 +97,10 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
           onSave={() => void setRecord("settings", s).then((ok) => {
             if (!ok) return;
             setEdits({});
-            toast.success("Settings saved");
+            // The address changes once the new inbox is confirmed, so the server answers with the old one.
+            if (useApp.getState().data.settings.email !== s.email.trim().toLowerCase())
+              toast.info(`Check ${s.email} for a link`, { description: "Your email address changes when you open it. Until then, keep signing in with the old one." });
+            else toast.success("Settings saved");
           })}
         />
       )}
@@ -144,10 +147,11 @@ function TeamPanel() {
   const plan = useData("plans").find((p) => p.id === useApp.getState().data.settings.plan);
   const { put, remove } = useApp.getState();
   const { ask, dialog } = useConfirm();
+  const owner = useData("me").access === "Owner";
   const full = !!plan && team.length >= plan.seats;
   return (
     <>
-      <form
+      {owner && <form
         className="mb-6 grid max-w-2xl items-end gap-3 sm:grid-cols-[1fr_9rem_auto]"
         onSubmit={(e) => {
           e.preventDefault();
@@ -161,7 +165,7 @@ function TeamPanel() {
         <Field label="Invite by email"><Input name="email" type="email" required disabled={full} /></Field>
         <Field label="Role"><Select name="role" disabled={full} defaultValue="Editor"><option>Editor</option><option>Viewer</option></Select></Field>
         <Button type="submit" disabled={full}><UserPlus /> Invite</Button>
-      </form>
+      </form>}
       <p className="mb-5 text-sm text-muted">
         {team.length} of {plan?.seats} seats used. {full ? (features.paidPlans ? "Move to a larger plan to invite more people." : "All seats on your plan are in use.") : "Editors can create and send quotations. Viewers can only read them."}
       </p>
@@ -172,12 +176,12 @@ function TeamPanel() {
             <tr key={t.id}>
               <Td><span className="font-medium">{t.name || t.email}</span> {t.status === "invited" && <Badge tone="warn">Invited</Badge>}{t.name && <div className="text-[13px] text-muted">{t.email}</div>}</Td>
               <Td className="w-36">
-                {t.role === "Owner" ? "Owner" : (
+                {t.role === "Owner" || !owner ? t.role : (
                   <Select aria-label={`Role for ${t.name || t.email}`} value={t.role} onChange={(e) => void put("team", { ...t, role: e.target.value as TeamMember["role"] })}><option>Editor</option><option>Viewer</option></Select>
                 )}
               </Td>
               <Td className="w-12">
-                {t.role !== "Owner" && <Button variant="ghost" size="icon" aria-label={`Remove ${t.name || t.email}`} onClick={() => ask({ title: `Remove ${t.name || t.email}?`, body: "They lose access straight away. Quotations they created stay with your business.", action: "Remove", danger: true, run: () => void remove("team", t.id) })}><Trash2 /></Button>}
+                {t.role !== "Owner" && owner && <Button variant="ghost" size="icon" aria-label={`Remove ${t.name || t.email}`} onClick={() => ask({ title: `Remove ${t.name || t.email}?`, body: "They lose access straight away. Quotations they created stay with your business.", action: "Remove", danger: true, run: () => void remove("team", t.id) })}><Trash2 /></Button>}
               </Td>
             </tr>
           ))}

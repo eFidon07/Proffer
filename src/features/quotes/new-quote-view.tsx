@@ -25,6 +25,7 @@ export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: 
   const [client, setClient] = useState(clientId);
   const [title, setTitle] = useState("");
   const [useBrand, setUseBrand] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const chosen = usable.find((t) => t.id === tpl) ?? usable.find((t) => t.id === "tpl_blank") ?? usable[0];
 
@@ -36,9 +37,13 @@ export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: 
           className="space-y-5 self-start lg:sticky lg:top-24"
           onSubmit={(e) => {
             e.preventDefault();
-            const q = createQuote(chosen, { client: clients.find((c) => c.id === client), title, useBrand });
-            setTitle("");
-            router.push(`/quotes/${q.id}/edit`);
+            setBusy(true);
+            void createQuote(chosen, { client: clients.find((c) => c.id === client), title, useBrand }).then((q) => {
+              setBusy(false);
+              if (!q) return;
+              setTitle("");
+              router.push(`/quotes/${q.id}/edit`);
+            });
           }}
         >
           <Field label="Client" hint={clients.length ? "You can leave this for later." : "Add your first client, or leave this for later."}>
@@ -50,7 +55,7 @@ export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: 
           <Button variant="secondary" size="sm" onClick={() => setAdding(true)}><Plus /> Add a client</Button>
           <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={chosen.title} /></Field>
           <Switch label="Use my brand" hint="Your colour, typefaces and logo" checked={useBrand} onChange={setUseBrand} />
-          <Button type="submit" size="lg" className="w-full">Create quotation</Button>
+          <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Creating" : "Create quotation"}</Button>
           <p className="text-[13px] text-muted">Starting from “{chosen.name}”.</p>
         </form>
 

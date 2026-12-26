@@ -45,7 +45,7 @@ function QuoteEditor({ id }: { id: string }) {
         action={
           <div className="flex gap-2">
             <ButtonLink variant="secondary" href={`/quotes/${id}`}>View it</ButtonLink>
-            <Button onClick={() => router.push(`/quotes/${duplicateQuote(quote).id}/edit`)}>Make a copy</Button>
+            <Button onClick={() => void duplicateQuote(quote).then((c) => c && router.push(`/quotes/${c.id}/edit`))}>Make a copy</Button>
           </div>
         }
       />

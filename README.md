@@ -1,32 +1,38 @@
 # Proffer
 
-The UI for a quotation builder. Businesses create branded quotations from ready-made templates, send them to clients, and see when they are opened, questioned or signed. An admin console runs the platform behind it.
+A quotation builder. Businesses create branded quotations from ready-made templates, send them to clients, and see when they are opened, questioned or signed. An admin console runs the platform behind it.
 
-So far this repository holds the **UI**. The backend comes next and will be built here too, with Next.js. Until it exists, the UI runs on demo data in the browser. **Before launch, work through [GO_LIVE.md](GO_LIVE.md).** It lists what must be done and what needs to be done.
+The UI and the backend are both in this repository. The UI also runs on its own, with demo data in the browser. **Before launch, work through [GO_LIVE.md](GO_LIVE.md).** It lists what must be done and what needs to be done.
 
 "Proffer" is a placeholder name: change it in `src/lib/site.ts`, and replace the mark in `src/components/ui/misc.tsx` and `src/app/icon.svg`.
 
 ## Run it
 
-```bash
-npm install
-npm run dev        # http://localhost:3000
-```
+**The demo**, with no database: `npm install`, then `npm run dev`, and open http://localhost:3000. Any email and password works. To start over, open the account menu and choose **Reset demo data**.
+
+**The real thing:**
+
+1. Create a free cluster at [MongoDB Atlas](https://www.mongodb.com/atlas). A database on your own computer also works, but it must run as a replica set.
+2. Copy `.env.example` to `.env.local` and fill it in.
+3. Run `npm run dev` and sign up. Until `SMTP_URL` is set, emails such as "Confirm your email" appear in the terminal.
+4. Make yourself an admin: `npm run make-admin -- you@example.com`. Then sign in at `/admin-login`.
+
+The first request creates the indexes, the starter templates, the plans and the platform settings.
 
 | Command | What it does |
 | --- | --- |
 | `npm run build` then `npm start` | Production build. Needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` to build a demo on purpose |
+| `npm test` | Runs the built site against a test database. See [Tests](#tests) |
+| `npm run make-admin -- email` | Gives an account admin rights |
 | `npm run lint` | ESLint, including the React Compiler rules |
 | `npm run typecheck` | Generates route types, then runs TypeScript |
-
-Any email and password works on the sign-in pages. To start over, open the account menu and choose **Reset demo data**.
 
 | Side | Start at |
 | --- | --- |
 | Marketing page | `/` |
 | User app | `/dashboard` |
 | Admin console | `/admin` |
-| What a client sees | `/q/q_47` |
+| What a client sees | `/q/q_47` (demo) |
 
 ## Stack
 
@@ -37,12 +43,16 @@ Any email and password works on the sign-in pages. To start over, open the accou
 | Tailwind CSS 4 with `@tailwindcss/turbopack` | Styling. The theme lives in CSS; there is no `tailwind.config` |
 | Base UI (`@base-ui/react`) | Accessible dialogs, menus, tabs and switches, unstyled |
 | `@dnd-kit/react` | Drag to reorder, by mouse, touch or keyboard |
+| MongoDB driver 7 | Database. Better Auth does not support version 8 yet |
+| Better Auth | Accounts, passwords and sessions |
+| Zod 4 | Checks every request |
+| Nodemailer | Sends email through any SMTP service |
 | Zustand 5 | Client state |
 | Sonner | Toasts |
 | Lucide | Icons |
 | Fontsource 6 | Self-hosted fonts, so builds never call Google Fonts |
 
-Every package was at its newest release when this was built, with one exception. **TypeScript is on 6.x** because `eslint-config-next` depends on `typescript-eslint`, which refuses to run on TypeScript 7. Next.js itself builds with 7, so upgrade when linting supports it.
+Every package was at its newest release when this was built, with two exceptions. **MongoDB's driver is on 7.x**, the newest that Better Auth accepts. **TypeScript is on 6.x** because `eslint-config-next` depends on `typescript-eslint`, which refuses to run on TypeScript 7. Next.js itself builds with 7, so upgrade when linting supports it.
 
 Next.js ships its documentation inside the package, at `node_modules/next/dist/docs`. Read it before changing routing or caching, because this version differs from older tutorials.
 
@@ -84,7 +94,7 @@ Green is the ink of account books. Canary and rose are the second and third shee
 - Reported quotations, support inbox, payments, plan editing
 - Announcements that appear in the user app, platform settings, audit log
 
-**Built but hidden:** reminders, paid plans, refunds, and some platform settings (closed sign-ups, email confirmation, maintenance mode, trial length, support email). They have no server side yet. Turn each one on in `src/lib/features.ts` when it works.
+**Built but hidden:** reminders, paid plans, refunds, trial length and "about to expire" emails. They have no server side yet. Turn each one on in `src/lib/features.ts` when it works.
 
 ## Structure
 
@@ -98,6 +108,9 @@ src/
     admin/(main)/          Admin screens with the sidebar
     admin/templates/[id]/edit
     q/[id]/                Client page
+    api/                   Backend routes
+  proxy.ts                 Sends signed-out visitors to sign in
+  server/                  The backend. See "How the backend works"
   components/
     ui/                    Buttons, fields, dialogs, tables
     quote/                 Document renderer, scaling, design controls
@@ -105,12 +118,14 @@ src/
     shell/                 Sidebar layouts and the loading gate
   features/                One folder per area; pages only import from here
   lib/
-    api/                   The backend connection
+    api/                   How the UI calls the backend, or the demo
     content/               Starter templates and plans, used by the landing page and the demo
     mock/                  Demo records. Downloaded only when the site runs on demo data
     features.ts            Switches for parts that wait for server code
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
+scripts/                   make-admin
+tests/                     Backend tests
 ```
 
 ## How quotations stay trustworthy
@@ -125,69 +140,62 @@ src/
 
 Every change goes through `src/stores/app-store.ts`. It shows on screen at once, then saves. Changes to the same record are sent one after another, so a slow save cannot overwrite a newer one. If a save fails, only that record goes back. The editor also saves when the tab is hidden or closed, and the browser asks before closing while something is unsaved.
 
-## Connect the backend
+## How the backend works
 
-1. Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_URL`. For a backend inside this project, that is a path such as `/api`. The UI then uses `src/lib/api/http.ts` instead of the demo data.
-2. Match the `paths` in that file to your routes. If your field names differ from `types.ts`, convert them there, so the screens can keep using the same types.
-3. Search the project for `INTEGRATION:` to find the places that need your auth, payment or error-tracking calls.
+Routes in `src/app/api` are thin. The work is in `src/server`:
 
-### Requests the UI makes
-
-For each list below, the UI calls `GET /path` for all items, `PUT /path/:id` to create or replace one, and `DELETE /path/:id`.
-
-| Path | Type |
+| File | Job |
 | --- | --- |
-| `/quotations` | `Quote` |
-| `/clients` | `Client` |
-| `/catalogue-items` | `CatalogueItem` |
-| `/templates` | `Template` |
-| `/team-members` | `TeamMember` |
-| `/notifications` | `Notice` |
-| `/tickets` | `Ticket` |
-| `/announcements` | `Announcement` |
-| `/plans` | `Plan` |
-| `/admin/users`, `/admin/payments`, `/admin/reports`, `/admin/audit-log` | `AdminUser`, `Payment`, `Report`, `AuditEntry` |
-
-Single records use `GET` and `PUT` on `/brand`, `/settings` and `/platform-settings`, and `GET` on `/admin/metrics`.
-
-Sign-in requests are in `src/lib/api/auth.ts`:
-
-| Route | Body |
-| --- | --- |
-| `POST /auth/sign-in`, `POST /admin/auth/sign-in` | `email`, `password` |
-| `POST /auth/sign-up` | `name`, `business`, `email`, `password` |
-| `POST /auth/sign-out` | None |
-| `POST /auth/forgot-password`, `POST /auth/resend-confirmation` | `email` |
-| `POST /auth/change-password` | `current`, `password`. Must check the current password |
-| `POST /auth/reset-password` | `token`, `password` |
-| `POST /auth/confirm-email` | `token` |
-| `GET /auth/invitations/:token` | Returns `Invitation` |
-| `POST /auth/invitations/:token/accept` | `name`, `password`. Should also start a session |
-
-Return **400, 404 or 410** when a token is wrong, used or expired, and the page offers a new link. For any other problem, such as a weak password, use 422 with a `message`, which is shown on the form. On demo data, use any token to see these pages, or `?token=expired` to see the failed state.
-
-The client page uses two public routes:
+| `db.ts` | Connection, collections, indexes and first records. Raise `SCHEMA` when `prepare` changes |
+| `auth.ts` | Better Auth settings: passwords, sessions, email links, attempt limits |
+| `session.ts` | Who is asking, their business, and what they may do |
+| `http.ts` | Wraps every route: checks the origin, limits size, turns errors into a `message` |
+| `schemas.ts` | What each request may contain |
+| `data.ts` | Loads everything, and saves everything except quotations |
+| `quotes.ts` | Saving, emailing, viewing and signing quotations |
+| `invitations.ts` | Team and account invitations, and admin sign-in |
+| `files.ts` | Moves images out of records |
+| `mail.ts` | Email |
 
 | Route | Purpose |
 | --- | --- |
-| `GET /public/quotations/:id` | Returns `PublicQuote`. `brand` is `quote.brand`, or the current Brand kit for a draft. Leave out `internalNote`. Return 404 if withdrawn |
-| `POST /public/quotations/:id/responses` | Takes a `ClientResponse` and returns the updated `Quote`. Return 409 if the `revision` or `total` of an acceptance is out of date |
+| `GET /api/data?scope=app` or `admin` | Everything that side shows, in one request |
+| `PUT` and `DELETE /api/data/:collection/:id` | Creates, replaces or deletes one record |
+| `PUT /api/data/brand`, `settings`, `platform` | Saves a single record |
+| `POST /api/quotes/:id/send` | Emails a quotation, then marks it as sent |
+| `GET /api/public/quotes/:id` | What a client sees. No sign-in |
+| `POST /api/public/quotes/:id/responses` | A client opens, asks, accepts, declines or reports |
+| `GET /api/files/:hash` | Logos, images and signatures |
+| `/api/auth/*`, `POST /api/admin/sign-in` | Accounts. Most are Better Auth's own routes |
 
-`PUT` creates records because the UI makes its own ids. If your backend assigns ids, change `save` in `http.ts`. A successful reply may be empty. Errors shown to users come from a `message` field in the JSON response.
+Rules to keep when you change it:
 
-### What the backend must do itself
+- **Every query for business data includes `businessId`.** It always comes from the session, never from the request.
+- **The server decides, the UI suggests.** The UI sends whole quotations. `saveQuote` takes only what a business may change, so an old tab cannot remove a client's question or signature.
+- **Quotations change only through `change()`.** It saves only if nobody else has written since it read, and otherwise starts again.
+- **Mark errors people should read with `HttpError`.** Anything else is logged and shown as "Something went wrong".
+- **Roles:** Viewers read. Editors also manage quotations, clients, the catalogue and their own templates. Only the Owner changes the Brand kit, the quotation defaults and the team.
+- **Images** are stored once in the `files` collection, under their hash. Nothing deletes unused ones yet.
 
-The UI shows these, but cannot enforce or perform them:
+`src/proxy.ts` sends signed-out visitors to sign in. It only checks that a cookie exists, so the real checks are in the API.
 
-- **Protect routes.** Nothing is guarded yet, and the account menu links to the admin console for convenience. Check the session in `src/proxy.ts` (the current name for middleware) and check roles on every API request.
-- **Check ids.** The UI makes long random ones (`uid()` in `src/lib/utils.ts`), since anyone with a client link can open it. Refuse short ids, and ids that belong to another business.
-- **Send** emails, reminders and invitations. The Send window currently records the activity only, and the email subject and message are not stored. WhatsApp and Copy link work already.
-- **Recalculate totals**, assign quotation numbers, and refuse edits to and deletion of accepted quotations.
-- **Send password emails.** The admin's "Send password reset" uses the forgot-password route.
-- **Enforce** plan limits, suspensions, removed quotations and platform settings such as maintenance mode and closed sign-ups. Drawn signatures, WhatsApp, client questions and currencies already follow the platform settings in the UI.
-- **Write the audit log.** Then delete `src/features/admin/audit.ts` and its calls.
-- **Store uploads.** Logos, images and signatures are data URLs for now. Upload the file in `readImage()` (`src/lib/utils.ts`) and return its URL.
-- **Paginate.** Lists load in full and are filtered in the browser, which suits hundreds of records. Move search and filters to the server for more.
+## Tests
+
+`npm test` starts the built site with a pretend mail server, and tests sign-in, privacy between businesses, signing, roles and admin work. It needs a MongoDB replica set used only for tests, and erases the database `proffer_test` on it each time.
+
+```bash
+NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run build
+TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
+```
+
+## Deploy to Vercel
+
+1. In Atlas, create a database user, and allow access from anywhere (`0.0.0.0/0`), because Vercel's addresses change. Use a long random password.
+2. Import the repository in Vercel. Pick a region close to the database.
+3. Add the variables from `.env.example` **before the first build**, with the live address in `NEXT_PUBLIC_SITE_URL`. Use a different `MONGODB_URI` for Preview, so test builds never touch real data.
+4. Deploy, sign up, then run `make-admin` on your computer with the live `MONGODB_URI`.
+
+Elsewhere, put the site behind a proxy that **replaces** the `X-Forwarded-For` header. Attempt limits rely on it.
 
 ## Rendering rules
 
@@ -206,6 +214,7 @@ The UI shows these, but cannot enforce or perform them:
 
 - PDFs come from the browser's print window. For PDF attachments in emails, open `/q/:id?preview=1` with a headless browser on your server.
 - `?preview=1` stops a visit from counting as a client view. The app's own preview links use it.
+- Everything loads in one request, which suits hundreds of quotations. Add paging before a business has thousands.
 - One tax rate and one discount apply to the whole quotation.
 - Changing the currency relabels prices. It does not convert them.
 - The interface has a light theme only.

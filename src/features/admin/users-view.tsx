@@ -12,7 +12,6 @@ import { formatDate, now, timeAgo } from "@/lib/dates";
 import type { AdminUser, PlanId } from "@/lib/types";
 import { downloadCsv, plural, uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 
 export const planNames: Record<PlanId, string> = { free: "Free", pro: "Pro", business: "Business" };
 const state = {
@@ -36,7 +35,6 @@ export function UsersView() {
 
   const change = async (user: AdminUser, patch: Partial<AdminUser>, action: string) => {
     if (!(await put("users", { ...user, ...patch }))) return;
-    audit("Users", action, user.business);
     toast.success(`${action}: ${user.business}`);
   };
 
@@ -100,7 +98,7 @@ export function UsersView() {
               <Button type="submit" variant="secondary" size="sm">Save note</Button>
             </form>
             <Button variant="secondary" size="sm" onClick={() => auth.requestPasswordReset(u.email).then(
-              () => { audit("Users", "Sent password reset", u.business); toast.success(`Reset link sent to ${u.email}`); },
+              () => { toast.success(`Reset link sent to ${u.email}`); },
               (e: Error) => toast.error("The reset link was not sent", { description: e.message }),
             )}><KeyRound /> Send password reset</Button>
           </div>
@@ -115,7 +113,7 @@ export function UsersView() {
             const f = new FormData(e.currentTarget);
             const v = (k: string) => String(f.get(k) ?? "").trim();
             const user: AdminUser = { id: uid("u"), name: v("name"), email: v("email"), business: v("business"), country: v("country"), plan: v("plan") as PlanId, status: "invited", quotes: 0, joinedAt: now(), lastSeenAt: now(), note: "" };
-            void put("users", user).then((ok) => { if (ok) { audit("Users", "Invited user", user.business); toast.success(`Invitation sent to ${user.email}`); } });
+            void put("users", user).then((ok) => { if (ok) { toast.success(`Invitation sent to ${user.email}`); } });
             setInviting(false);
           }}
         >

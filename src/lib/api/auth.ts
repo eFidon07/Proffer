@@ -1,5 +1,5 @@
-import { request } from "./http";
 import { isDemo } from ".";
+import { request } from "./http";
 
 /**
  * Every sign-in related request, in one place.
@@ -36,14 +36,16 @@ const post = (path: string, body?: unknown) =>
   request<void>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 const httpAuth: AuthApi = {
-  signIn: ({ admin, ...body }) => post(admin ? "/admin/auth/sign-in" : "/auth/sign-in", body),
-  signUp: (body) => post("/auth/sign-up", body),
-  signOut: () => post("/auth/sign-out"),
-  requestPasswordReset: (email) => post("/auth/forgot-password", { email }),
-  changePassword: (body) => post("/auth/change-password", body),
-  resetPassword: (body) => post("/auth/reset-password", body),
-  confirmEmail: (token) => post("/auth/confirm-email", { token }),
-  resendConfirmation: (email) => post("/auth/resend-confirmation", { email }),
+  signIn: ({ admin, ...body }) => post(admin ? "/admin/sign-in" : "/auth/sign-in/email", body),
+  signUp: ({ business, ...body }) => post("/auth/sign-up/email", { ...body, businessName: business }),
+  signOut: () => post("/auth/sign-out", {}),
+  requestPasswordReset: (email) => post("/auth/request-password-reset", { email }),
+  // Other devices are signed out, in case the old password had leaked.
+  changePassword: ({ current, password }) =>
+    post("/auth/change-password", { currentPassword: current, newPassword: password, revokeOtherSessions: true }),
+  resetPassword: ({ token, password }) => post("/auth/reset-password", { token, newPassword: password }),
+  confirmEmail: (token) => request(`/auth/verify-email?token=${encodeURIComponent(token)}`),
+  resendConfirmation: (email) => post("/auth/send-verification-email", { email }),
   getInvitation: (token) => request(`/auth/invitations/${encodeURIComponent(token)}`),
   acceptInvitation: ({ token, ...body }) => post(`/auth/invitations/${encodeURIComponent(token)}/accept`, body),
 };

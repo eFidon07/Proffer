@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Field, Input, NumberInput } from "@/components/ui/field";
+import { Field, NumberInput } from "@/components/ui/field";
 import { PageHeader, Section, Switch } from "@/components/ui/misc";
 import { SaveBar } from "@/features/settings/save-bar";
 import { features } from "@/lib/features";
 import { currencies } from "@/lib/money";
 import type { CurrencyCode, Platform } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 
 export function PlatformView() {
   const saved = useData("platform");
@@ -24,13 +23,13 @@ export function PlatformView() {
     <>
       <PageHeader title="Platform settings" />
       <div className="max-w-2xl space-y-11">
-        {features.accountRules && <Section title="Access">
+        <Section title="Access">
           <div className="divide-y divide-line border-y border-line [&>*]:py-3.5">
             {toggle("signupsOpen", "Allow new sign-ups", "Turn off to accept invited users only")}
-            {toggle("requireEmailVerification", "Verify email before sending", "New users must confirm their email before they send a quotation")}
+            {toggle("requireEmailVerification", "Verify email before sending", "People must confirm their address before they can email a quotation. Turning this off invites spam.")}
             {toggle("maintenance", "Maintenance mode", "Users can read but not edit. Client links keep working.")}
           </div>
-        </Section>}
+        </Section>
         <Section title="Features">
           <div className="divide-y divide-line border-y border-line [&>*]:py-3.5">
             {toggle("drawnSignatures", "Drawn signatures", "Clients can draw as well as type their name")}
@@ -39,9 +38,8 @@ export function PlatformView() {
           </div>
         </Section>
         <Section title="Business">
-          {features.accountRules && <div className="mb-6 grid gap-4 sm:grid-cols-2">
+          {features.paidPlans && <div className="mb-6 grid gap-4 sm:grid-cols-2">
             <Field label="Free trial (days)"><NumberInput value={p.trialDays} onValue={(trialDays) => set({ trialDays })} /></Field>
-            <Field label="Support email"><Input type="email" value={p.supportEmail} onChange={(e) => set({ supportEmail: e.target.value })} /></Field>
           </div>}
           <fieldset>
             <legend className="mb-3 text-[13px] font-medium">Currencies users can choose</legend>
@@ -59,7 +57,7 @@ export function PlatformView() {
       <SaveBar
         dirty={JSON.stringify(p) !== JSON.stringify(saved)}
         onReset={() => setEdits({})}
-        onSave={() => void setRecord("platform", p).then((ok) => { if (ok) { setEdits({}); audit("Settings", "Changed platform settings", "Platform"); toast.success("Settings saved"); } })}
+        onSave={() => void setRecord("platform", p).then((ok) => { if (ok) { setEdits({}); toast.success("Settings saved"); } })}
       />
     </>
   );

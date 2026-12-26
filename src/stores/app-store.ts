@@ -17,6 +17,8 @@ interface AppState {
   /** Creates or replaces an item. The screen updates at once and rolls back if saving fails. */
   put: <K extends CollectionName>(collection: K, item: Collections[K]) => Promise<boolean>;
   remove: (collection: CollectionName, id: string) => Promise<boolean>;
+  /** Shows a version that the server has already stored. */
+  receive: <K extends CollectionName>(collection: K, item: Collections[K]) => void;
   setRecord: <K extends RecordName>(name: K, value: Records[K]) => Promise<boolean>;
 }
 
@@ -38,7 +40,7 @@ export const useApp = create<AppState>()((set, get) => {
    * Shows a change at once, then saves it. Changes to the same item are sent one after another, so a
    * slow save can never overwrite a newer one. A failure undoes that item only.
    */
-  async function commit<V>(key: string, value: V, read: () => V, show: (v: V) => void, send: () => Promise<void>) {
+  async function commit<V>(key: string, value: V, read: () => V, show: (v: V) => void, send: () => Promise<V | void>) {
     const queue: Queue = queues.get(key) ?? { saved: read(), last: Promise.resolve(), waiting: 0 };
     queues.set(key, queue);
     queue.waiting++;
@@ -48,8 +50,10 @@ export const useApp = create<AppState>()((set, get) => {
     const job = isLeaving() || queue.waiting === 1 ? send() : queue.last.then(send);
     queue.last = job.catch(() => undefined);
     try {
-      await job;
-      queue.saved = value;
+      const stored = (await job) as V | undefined;
+      queue.saved = stored ?? value;
+      // The server may have changed something, such as the number. A newer change on screen comes first.
+      if (stored && read() === value) show(stored);
       return true;
     } catch (e) {
       // If a newer change is already on screen, leave it: it has its own save.
@@ -61,7 +65,7 @@ export const useApp = create<AppState>()((set, get) => {
     }
   }
 
-  function commitItem(collection: CollectionName, id: string, value: Item | undefined, send: () => Promise<void>) {
+  function commitItem(collection: CollectionName, id: string, value: Item | undefined, send: () => Promise<Item | void>) {
     const list = () => get().data[collection] as Item[];
     const place = Math.max(0, list().findIndex((x) => x.id === id));
     return commit<Item | undefined>(
@@ -102,6 +106,11 @@ export const useApp = create<AppState>()((set, get) => {
     },
 
     put: (collection, item) => commitItem(collection, item.id, item, () => api.save(collection, item)),
+
+    receive: (collection, item) => {
+      writes++;
+      set((s) => ({ data: { ...s.data, [collection]: (s.data[collection] as Item[]).map((x) => (x.id === item.id ? item : x)) } }));
+    },
 
     remove: (collection, id) => commitItem(collection, id, undefined, () => api.remove(collection, id)),
 

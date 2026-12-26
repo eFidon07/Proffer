@@ -154,6 +154,7 @@ export function seedDatabase(): Database {
       { id: "ca_5", name: "Copywriting", description: "Per page, up to 600 words", category: "Content", unit: "page", price: 35000 },
       { id: "ca_6", name: "Care plan", description: "Updates, backups and two hours of changes", category: "Support", unit: "month", price: 45000 },
     ],
+    me: { name: "Demo User", admin: true, access: "Owner" },
     settings: {
       fullName: "Demo User",
       email: "demo@lumenworks.example",
@@ -263,7 +264,6 @@ export function seedDatabase(): Database {
       whatsappSharing: true,
       clientMessages: true,
       trialDays: 14,
-      supportEmail: "support@proffer.example",
       currencies: ["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"],
     },
   };

@@ -11,7 +11,6 @@ import { formatDate, now } from "@/lib/dates";
 import type { Announcement } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
-import { audit } from "./audit";
 import { planNames } from "./users-view";
 
 export function AnnouncementsView() {
@@ -32,7 +31,7 @@ export function AnnouncementsView() {
               <p className="mt-2 text-[13px] text-muted">Shown to {audience(a.audience)}. Written {formatDate(a.createdAt)}.</p>
             </div>
             <div className="flex gap-1">
-              <Button variant="secondary" size="sm" onClick={() => void put("announcements", { ...a, live: !a.live }).then((ok) => { if (ok) { audit("Settings", a.live ? "Stopped announcement" : "Published announcement", a.title); toast.success(a.live ? "Announcement stopped" : "Announcement published"); } })}>{a.live ? "Stop showing" : "Publish"}</Button>
+              <Button variant="secondary" size="sm" onClick={() => void put("announcements", { ...a, live: !a.live }).then((ok) => { if (ok) { toast.success(a.live ? "Announcement stopped" : "Announcement published"); } })}>{a.live ? "Stop showing" : "Publish"}</Button>
               <Button variant="ghost" size="icon" className="size-8" aria-label={`Delete ${a.title}`} onClick={() => ask({ title: "Delete this announcement?", body: a.title, action: "Delete", danger: true, run: () => void remove("announcements", a.id) })}><Trash2 /></Button>
             </div>
           </li>
@@ -46,7 +45,7 @@ export function AnnouncementsView() {
             e.preventDefault();
             const f = new FormData(e.currentTarget);
             const a: Announcement = { id: uid("an"), title: String(f.get("title")).trim().replace(/\.$/, ""), body: String(f.get("body")).trim(), audience: f.get("audience") as Announcement["audience"], tone: f.get("tone") as Announcement["tone"], live: true, createdAt: now() };
-            void put("announcements", a).then((ok) => { if (ok) { audit("Settings", "Published announcement", a.title); toast.success("Announcement published"); } });
+            void put("announcements", a).then((ok) => { if (ok) { toast.success("Announcement published"); } });
             setOpen(false);
           }}
         >

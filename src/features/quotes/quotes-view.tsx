@@ -155,7 +155,7 @@ export function QuotesView() {
                     <Menu trigger={<Button variant="ghost" size="icon" aria-label={`Actions for ${r.number}`}><MoreHorizontal /></Button>}>
                       <MenuItem href={`/quotes/${r.id}`}><Eye /> View</MenuItem>
                       {s !== "accepted" && s !== "declined" && <MenuItem href={`/quotes/${r.id}/edit`}><Pencil /> Edit</MenuItem>}
-                      <MenuItem onClick={() => { const c = duplicateQuote(r); toast.success(`Created ${c.number}`); router.push(`/quotes/${c.id}/edit`); }}><Copy /> Duplicate</MenuItem>
+                      <MenuItem onClick={() => void duplicateQuote(r).then((c) => { if (!c) return; toast.success(`Created ${c.number}`); router.push(`/quotes/${c.id}/edit`); })}><Copy /> Duplicate</MenuItem>
                       <MenuItem onClick={() => archive([r], !r.archived)}>{r.archived ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}</MenuItem>
                       {s !== "accepted" && <MenuSeparator />}
                       {s !== "accepted" && <MenuItem danger onClick={() => del([r])}><Trash2 /> Delete</MenuItem>}

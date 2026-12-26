@@ -10,13 +10,13 @@ import { Modal } from "@/components/ui/overlay";
 import { timeAgo } from "@/lib/dates";
 import type { Ticket } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
-import { ADMIN_NAME, audit } from "./audit";
 
 const rank = { urgent: 0, normal: 1, low: 2 };
 const priority = { urgent: { label: "Urgent", tone: "bad" }, normal: { label: "Normal", tone: "neutral" }, low: { label: "Low", tone: "neutral" } } as const;
 
 export function SupportView() {
   const tickets = useData("tickets");
+  const me = useData("me");
   const put = useApp((s) => s.put);
   const [tab, setTab] = useState<Ticket["status"]>("open");
   const [openId, setOpenId] = useState("");
@@ -49,12 +49,12 @@ export function SupportView() {
         side open={!!t} onOpenChange={(o) => !o && setOpenId("")} title={t?.subject ?? ""} description={t && `${t.userName}, ${t.userEmail}`}
         footer={t && (t.status === "resolved"
           ? <Button variant="secondary" onClick={() => void put("tickets", { ...t, status: "open" })}>Reopen</Button>
-          : <Button onClick={() => void put("tickets", { ...t, status: "resolved" }).then((ok) => { if (ok) { audit("Support", "Resolved request", t.id); toast.success("Request resolved"); setOpenId(""); } })}>Mark as resolved</Button>)}
+          : <Button onClick={() => void put("tickets", { ...t, status: "resolved" }).then((ok) => { if (ok) { toast.success("Request resolved"); setOpenId(""); } })}>Mark as resolved</Button>)}
       >
         {t && (
           <div className="space-y-6">
             <Field label="Priority"><Select value={t.priority} onChange={(e) => void put("tickets", { ...t, priority: e.target.value as Ticket["priority"] })}>{Object.entries(priority).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select></Field>
-            <TicketThread key={t.id} ticket={t} as="admin" author={ADMIN_NAME} onReply={() => toast.success("Reply sent")} />
+            <TicketThread key={t.id} ticket={t} as="admin" author={me.name} onReply={() => toast.success("Reply sent")} />
           </div>
         )}
       </Modal>

@@ -1,6 +1,5 @@
 /**
- * The shapes the UI expects. Map your API responses to these in
- * `src/lib/api/http.ts` and nothing else in the app needs to change.
+ * The shapes that the UI and the API share. `src/server/schemas.ts` checks requests against them.
  */
 
 export type QuoteStatus = "draft" | "sent" | "viewed" | "accepted" | "declined" | "expired";
@@ -296,7 +295,6 @@ export interface Platform {
   whatsappSharing: boolean;
   clientMessages: boolean;
   trialDays: number;
-  supportEmail: string;
   currencies: CurrencyCode[];
 }
 
@@ -307,6 +305,15 @@ export interface Metrics {
   quotesSent: number;
   revenue: number;
   weekly: { label: string; signups: number; quotes: number }[];
+}
+
+/** The person who is signed in. */
+export interface Me {
+  name: string;
+  /** Works for the platform, so may open the admin console. */
+  admin: boolean;
+  /** What they may do in their business. */
+  access: TeamMember["role"];
 }
 
 /** Lists the backend serves, one endpoint each. */
@@ -336,4 +343,4 @@ export interface Records {
 
 export type CollectionName = keyof Collections;
 export type RecordName = keyof Records;
-export type Database = { [K in CollectionName]: Collections[K][] } & Records;
+export type Database = { [K in CollectionName]: Collections[K][] } & Records & { me: Me };

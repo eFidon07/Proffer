@@ -6,11 +6,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Segmented, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/overlay";
+import { api } from "@/lib/api";
 import { dayFromNow, formatDate } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import { markSent, shareUrl } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
-import { useData } from "@/stores/app-store";
+import { useApp, useData } from "@/stores/app-store";
 
 type Channel = "email" | "whatsapp" | "link";
 
@@ -40,6 +41,24 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
   const text =
     typed ??
     `Hello${first ? ` ${first}` : ""},\n\nHere is our quotation for ${q.title}. You can read it, ask questions and accept it online. It is valid until ${formatDate(validUntil, "long")}.\n\n${brand.businessName}`;
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function email() {
+    setBusy(true);
+    setError("");
+    try {
+      const sent = await api.emailQuote(q.id, { to, subject, message: text, validUntil: expired ? validUntil : undefined });
+      useApp.getState().receive("quotes", sent);
+      toast.success("Quotation sent");
+      if (expired) onRenewed?.();
+      done();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const digits = phone.replace(/\D/g, "");
 
   async function send(how: string, ok: string) {
@@ -61,7 +80,7 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        if (channel === "email") void send(`Sent to ${to}`, "Quotation sent");
+        if (channel === "email") void email();
         if (channel === "whatsapp") {
           window.open(`https://wa.me/${digits}?text=${encodeURIComponent(`${text}\n\n${url}`)}`, "_blank", "noopener");
           void send(`Shared on WhatsApp with ${phone}`, "Opened in WhatsApp");
@@ -98,10 +117,11 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
       ) : (
         <Field label="Message" hint="A link to the quotation is added at the end."><Textarea rows={7} required value={text} onChange={(e) => setTyped(e.target.value)} /></Field>
       )}
+      {error && channel === "email" && <p role="alert" className="rounded-md bg-danger-soft px-3.5 py-3 text-sm break-words text-danger">{error}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={done}>Cancel</Button>
-        <Button type="submit">
-          {channel === "email" ? <><Send /> Send quotation</> : channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Copy /> Copy link</>}
+        <Button type="submit" disabled={busy}>
+          {channel === "email" ? <><Send /> {busy ? "Sending" : "Send quotation"}</> : channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Copy /> Copy link</>}
         </Button>
       </div>
     </form>

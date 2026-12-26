@@ -22,17 +22,24 @@ export function copyContent(c: QuoteContent): QuoteContent {
   return x;
 }
 
-function takeNumber() {
-  const { data, setRecord } = useApp.getState();
-  const s = data.settings;
-  void setRecord("settings", { ...s, nextNumber: s.nextNumber + 1 });
+/** Shown until the backend answers with the real number. */
+function expectedNumber() {
+  const s = useApp.getState().data.settings;
   return `${s.numberPrefix}${s.nextNumber}`;
+}
+
+/** Saves a new quotation. Resolves to the stored version, or null if it could not be saved. */
+async function create(quote: Quote) {
+  const { put } = useApp.getState();
+  if (!(await put("quotes", quote))) return null;
+  useApp.setState(({ data }) => ({ data: { ...data, settings: { ...data.settings, nextNumber: data.settings.nextNumber + 1 } } }));
+  return useApp.getState().data.quotes.find((q) => q.id === quote.id) ?? quote;
 }
 
 export const activity = (kind: ActivityKind, text: string) => ({ id: uid("ac"), kind, text, at: now() });
 
 export function createQuote(template: Template, opts: { client?: Client; title?: string; useBrand: boolean }) {
-  const { data, put } = useApp.getState();
+  const { data } = useApp.getState();
   const content = copyContent(template);
   const quote: Quote = {
     ...content,
@@ -45,7 +52,7 @@ export function createQuote(template: Template, opts: { client?: Client; title?:
       b.title === "Terms" && data.brand.defaultTerms ? { ...b, body: data.brand.defaultTerms } : b,
     ),
     id: uid("q"),
-    number: takeNumber(),
+    number: expectedNumber(),
     clientId: opts.client?.id ?? "",
     client: opts.client ? party(opts.client) : { name: "", company: "", email: "", phone: "", address: "" },
     status: "draft",
@@ -61,17 +68,16 @@ export function createQuote(template: Template, opts: { client?: Client; title?:
     createdAt: now(),
     updatedAt: now(),
   };
-  void put("quotes", quote);
-  return quote;
+  return create(quote);
 }
 
 export function duplicateQuote(q: Quote) {
-  const { data, put } = useApp.getState();
+  const { data } = useApp.getState();
   const copy: Quote = {
     ...structuredClone(q),
     ...copyContent(q),
     id: uid("q"),
-    number: takeNumber(),
+    number: expectedNumber(),
     title: `${q.title} (copy)`,
     status: "draft",
     issueDate: dayFromNow(0),
@@ -87,8 +93,7 @@ export function duplicateQuote(q: Quote) {
     createdAt: now(),
     updatedAt: now(),
   };
-  void put("quotes", copy);
-  return copy;
+  return create(copy);
 }
 
 /** Records that a quotation was sent. Pass `validUntil` to renew one that has expired. */
