@@ -160,9 +160,15 @@ export const announcement = z.object({
   live: z.boolean(), createdAt: time,
 }) satisfies z.ZodType<Announcement>;
 
+export const planChoice = z.object({ plan });
+export const paymentReference = z.object({ reference: z.string().regex(/^PF-[0-9a-f]{24}$/) });
+export const refundRequest = z.object({ status: z.literal("refunding") });
+
 export const planInput = z.object({
   id: plan, name: line, price: z.number().min(0).max(1e9), blurb: line, quotesPerMonth: count.nullable(), seats: z.number().int().min(1).max(10_000),
   features: z.array(line).max(50),
+}).refine((p) => (p.id === "free" ? p.price === 0 : p.price >= 100), {
+  path: ["price"], message: "Free costs nothing, and paid plans cost at least ₦100",
 }) satisfies z.ZodType<Plan>;
 
 export const platform = z.object({

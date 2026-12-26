@@ -13,11 +13,14 @@ import { markSent, shareUrl } from "@/lib/quotes";
 import type { Quote } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
 
+/** The client has it already and can still accept it. */
+const isReminder = (q: Quote) => ["sent", "viewed"].includes(statusOf(q));
+
 type Channel = "email" | "whatsapp" | "link";
 
 export function SendDialog({ quote, open, onOpenChange, onRenewed }: { quote: Quote; open: boolean; onOpenChange: (o: boolean) => void; onRenewed?: () => void }) {
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title={`Send ${quote.number}`} description={`${quote.title}, ${formatMoney(totals(quote).total, quote.currency)}`}>
+    <Modal open={open} onOpenChange={onOpenChange} title={`${isReminder(quote) ? "Remind your client about" : "Send"} ${quote.number}`} description={`${quote.title}, ${formatMoney(totals(quote).total, quote.currency)}`}>
       <SendForm quote={quote} done={() => onOpenChange(false)} onRenewed={onRenewed} />
     </Modal>
   );
@@ -33,14 +36,15 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
   const [channel, setChannel] = useState<Channel>("email");
   const [to, setTo] = useState(q.client.email);
   const [phone, setPhone] = useState(q.client.phone);
-  const [subject, setSubject] = useState(`Quotation ${q.number}: ${q.title}`);
+  const [subject, setSubject] = useState(`${isReminder(q) ? "Reminder: quotation" : "Quotation"} ${q.number}: ${q.title}`);
   // An expired quotation cannot be accepted, so it needs a new date before it goes out again.
   const [expired] = useState(statusOf(q) === "expired");
   const [validUntil, setValidUntil] = useState(expired ? dayFromNow(validityDays) : q.validUntil);
+  const [reminder] = useState(isReminder(q));
   const [typed, setTyped] = useState<string | null>(null);
   const text =
     typed ??
-    `Hello${first ? ` ${first}` : ""},\n\nHere is our quotation for ${q.title}. You can read it, ask questions and accept it online. It is valid until ${formatDate(validUntil, "long")}.\n\n${brand.businessName}`;
+    `Hello${first ? ` ${first}` : ""},\n\n${reminder ? "This is a reminder about" : "Here is"} our quotation for ${q.title}. You can read it, ask questions and accept it online. It is valid until ${formatDate(validUntil, "long")}.\n\n${brand.businessName}`;
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -50,7 +54,7 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
     try {
       const sent = await api.emailQuote(q.id, { to, subject, message: text, validUntil: expired ? validUntil : undefined });
       useApp.getState().receive("quotes", sent);
-      toast.success("Quotation sent");
+      toast.success(reminder ? "Reminder sent" : "Quotation sent");
       if (expired) onRenewed?.();
       done();
     } catch (e) {
@@ -121,7 +125,7 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={done}>Cancel</Button>
         <Button type="submit" disabled={busy}>
-          {channel === "email" ? <><Send /> {busy ? "Sending" : "Send quotation"}</> : channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Copy /> Copy link</>}
+          {channel === "email" ? <><Send /> {busy ? "Sending" : reminder ? "Send reminder" : "Send quotation"}</> : channel === "whatsapp" ? <><MessageCircle /> Open WhatsApp</> : <><Copy /> Copy link</>}
         </Button>
       </div>
     </form>

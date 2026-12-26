@@ -154,6 +154,7 @@ export function seedDatabase(): Database {
       { id: "ca_5", name: "Copywriting", description: "Per page, up to 600 words", category: "Content", unit: "page", price: 35000 },
       { id: "ca_6", name: "Care plan", description: "Updates, backups and two hours of changes", category: "Support", unit: "month", price: 45000 },
     ],
+    billing: { trial: false, price: 9500, paidUntil: stampFromNow(18), nextPlan: null, card: "Visa ending 4081", method: "Visa ending 4081", pastDue: false },
     me: { name: "Demo User", admin: true, access: "Owner" },
     settings: {
       fullName: "Demo User",

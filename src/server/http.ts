@@ -42,12 +42,12 @@ const reply = (status: number, body: unknown) =>
   Response.json(body ?? null, { status, headers: { "Cache-Control": "private, no-store" } });
 
 /** Wraps a route: checks where the request came from, and turns errors into a `message` the UI can show. */
-export function route<C>(handler: (req: Request, ctx: C) => Promise<unknown>) {
+export function route<C>(handler: (req: Request, ctx: C) => Promise<unknown>, { anyOrigin = false } = {}) {
   return async (req: Request, ctx: C) => {
     // Outside the try block, because this is how Next.js learns not to run the route during a build.
     await connection();
     try {
-      checkOrigin(req);
+      if (!anyOrigin) checkOrigin(req);
       const result = await handler(req, ctx);
       return result instanceof Response ? result : reply(200, result);
     } catch (e) {

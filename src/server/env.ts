@@ -11,6 +11,11 @@ export const env = {
   authSecret: () => required("BETTER_AUTH_SECRET"),
   smtpUrl: () => process.env.SMTP_URL,
   mailFrom: () => required("MAIL_FROM"),
+  paystackKey: () => process.env.PAYSTACK_SECRET_KEY,
+  paystackWebhookSecret: () => process.env.PAYSTACK_WEBHOOK_SECRET,
+  /** The tests point this at a pretend Paystack. */
+  paystackUrl: () => process.env.PAYSTACK_API_URL || "https://api.paystack.co",
+  cronSecret: () => process.env.CRON_SECRET,
 };
 
 /** Where links in emails lead. Vercel preview builds link to themselves, not to the live site. */

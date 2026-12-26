@@ -1,6 +1,8 @@
 import "server-only";
 import { ObjectId } from "mongodb";
+import { features } from "@/lib/features";
 import { getAuth } from "./auth";
+import { newTrial } from "./trial";
 import { getDb, type Business, type Db, type Member, type Role } from "./db";
 import { HttpError } from "./http";
 
@@ -16,6 +18,8 @@ export interface Session {
   user: User;
   member: Member;
   business: Business;
+  /** The team is larger than the plan allows, so only the owner can make changes. */
+  overSeats: boolean;
 }
 
 export const defaultNotify = { viewed: true, accepted: true, message: true, expiring: true, product: false };
@@ -77,13 +81,25 @@ export async function getSession(headers: Headers): Promise<Session | null> {
   if (!member) {
     // First request after signing up.
     const account = await d.users.findOne({ _id: new ObjectId(user.id) });
-    await createBusiness(d, user.id, newBusiness(`b_${user.id}`, account?.businessName || user.name, user.email));
+    const business = newBusiness(`b_${user.id}`, account?.businessName || user.name, user.email);
+    const days = features.paidPlans ? (await d.platform.findOne({ _id: "platform" }))!.trialDays : 0;
+    if (days > 0) {
+      business.settings.plan = "pro";
+      business.billing = newTrial(days);
+    }
+    await createBusiness(d, user.id, business);
     member = await d.members.findOne({ _id: user.id });
   }
   if (!member || member.removed) throw new HttpError(403, "You are no longer part of this team. Ask the owner to invite you again.");
   const business = await d.businesses.findOne({ _id: member.businessId });
   if (!business || business.suspended) throw new HttpError(403, "This account is suspended. Contact support.");
-  return { user, member, business };
+  if (member.access === "Owner") return { user, member, business, overSeats: false };
+  const [people, plan] = await Promise.all([
+    d.members.countDocuments({ businessId: business._id, removed: false }),
+    d.plans.findOne({ _id: business.settings.plan }),
+  ]);
+  const overSeats = !!plan && people > plan.seats;
+  return { user, member: overSeats ? { ...member, access: "Viewer" } : member, business, overSeats };
 }
 
 export async function requireSession(headers: Headers) {
@@ -96,5 +112,6 @@ const rank: Record<Role, number> = { Viewer: 0, Editor: 1, Owner: 2 };
 
 export function requireAccess(s: Session, needed: "Editor" | "Owner") {
   if (rank[s.member.access] >= rank[needed]) return;
+  if (s.overSeats) throw new HttpError(403, "Your team is larger than its plan allows, so only the owner can make changes.");
   throw new HttpError(403, needed === "Owner" ? "Only the owner of this business can change this." : "You can read this, but not change it. Ask the owner for Editor access.");
 }

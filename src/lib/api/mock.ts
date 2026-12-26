@@ -1,14 +1,14 @@
 import type { Activity, CollectionName, Database, Quote, RecordName, Template } from "../types";
 import { seedDatabase } from "../mock/seed";
-import { now } from "../dates";
+import { now, stampFromNow } from "../dates";
 import { uid } from "../utils";
 import { statusOf, totals } from "../money";
 import { describeChange } from "../audit";
 import { scopes, type Api } from "./types";
 
 /** A pretend backend kept in localStorage, so the whole UI can be used before integration. */
-const KEY = "proffer-demo-v3";
-const OLD_KEYS = ["proffer-demo-v1", "proffer-demo-v2"];
+const KEY = "proffer-demo-v4";
+const OLD_KEYS = ["proffer-demo-v1", "proffer-demo-v2", "proffer-demo-v3"];
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 let memory: Database | null = null;
@@ -53,7 +53,7 @@ export function resetDemo() {
 
 /** Records admin changes, as the real backend does. */
 function log(db: Database, name: CollectionName | RecordName, before: unknown, after: unknown) {
-  const adminOnly = ["users", "reports", "announcements", "plans", "platform"].includes(name);
+  const adminOnly = ["users", "payments", "reports", "announcements", "plans", "platform"].includes(name);
   const template = (before ?? after) as Partial<Template>;
   if (!adminOnly && name !== "tickets" && !(name === "templates" && !template.own)) return;
   const entry = describeChange(name, before, after);
@@ -72,6 +72,8 @@ export const mockApi: Api = {
     const list = db[collection] as { id: string }[];
     const at = list.findIndex((x) => x.id === item.id);
     log(db, collection, list[at], item);
+    // The demo refunds straight away.
+    if (collection === "payments") item = { ...item, status: "refunded" };
     if (at >= 0) list[at] = item;
     else if (collection === "quotes") {
       const s = db.settings;
@@ -115,6 +117,33 @@ export const mockApi: Api = {
     q.updatedAt = now();
     write(db);
     return structuredClone(q);
+  },
+
+  // The demo skips the payment page and pays at once.
+  async startCheckout(plan) {
+    const db = read();
+    const { price } = db.plans.find((p) => p.id === plan)!;
+    db.settings.plan = plan;
+    db.billing = { trial: false, price, paidUntil: stampFromNow(30), nextPlan: null, card: "Visa ending 4081", method: "Visa ending 4081", pastDue: false };
+    db.payments.unshift({ id: `PF-${uid("").slice(1, 11)}`, userName: db.me.name, plan, amount: price, method: "Visa ending 4081", status: "paid", at: now() });
+    write(db);
+    await wait();
+    return { url: "/settings?tab=plan&payment=demo" };
+  },
+
+  async changePlan(plan) {
+    const db = read();
+    if (!db.billing) throw new Error("There is no paid plan to change.");
+    db.billing.nextPlan = plan === db.settings.plan ? null : plan;
+    write(db);
+    await wait(150);
+    return { plan: db.settings.plan, billing: { ...db.billing } };
+  },
+
+  async confirmPayment() {
+    const db = read();
+    await wait();
+    return { status: "paid", plan: db.settings.plan, billing: db.billing };
   },
 
   async publicQuote(id) {

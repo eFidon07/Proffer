@@ -21,11 +21,13 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Calculate totals only with `src/lib/money.ts`.
 - `src/components/quote/document.tsx` draws the editor, thumbnails, client page and print. After changing it, check all five layouts on a phone width and as a PDF.
 - Read `params` and `searchParams` inside `<Suspense>`. Keep `DataGate` in pages, not layouts.
-- Hide UI whose server side does not exist behind `src/lib/features.ts`.
+- Hide UI whose server side does not exist. What depends on selling plans goes behind `features.paidPlans` or `isBasic()` in `src/lib/features.ts`.
+- Paid time is given only by `settle()` in `src/server/billing.ts`, after asking Paystack.
+- Daily work goes in `src/server/daily.ts`. Record that something was done before doing it, so a second run cannot repeat it.
 - Bump `quote.revision` whenever something the client can see changes.
 - Tick off or update items in `GO_LIVE.md` when work changes them.
 
 ## Next up
 
-1. Connect the live services: Atlas, an SMTP service and Vercel. Part 1 of `GO_LIVE.md` lists the steps.
-2. Then payments (`paidPlans`, `refunds`) and a daily job for `reminders`.
+1. Connect the live services: Atlas, an SMTP service, Vercel and Paystack. Part 1 of `GO_LIVE.md` lists the steps.
+2. Then the rest of Part 1: legal pages, error tracking, and exporting or deleting a person's data.

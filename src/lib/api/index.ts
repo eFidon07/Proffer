@@ -12,6 +12,9 @@ const demoApi: Api = {
   remove: async (collection, id) => (await demo()).remove(collection, id),
   saveRecord: async (name, value) => (await demo()).saveRecord(name, value),
   emailQuote: async (id, input) => (await demo()).emailQuote(id, input),
+  startCheckout: async (plan) => (await demo()).startCheckout(plan),
+  changePlan: async (plan) => (await demo()).changePlan(plan),
+  confirmPayment: async (reference) => (await demo()).confirmPayment(reference),
   publicQuote: async (id) => (await demo()).publicQuote(id),
   respond: async (id, response) => (await demo()).respond(id, response),
 };

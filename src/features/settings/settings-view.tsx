@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Trash2, UserPlus } from "lucide-react";
+import { Trash2, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -8,11 +8,12 @@ import { Field, Input, NumberInput, Select } from "@/components/ui/field";
 import { Badge, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
 import { useConfirm } from "@/components/ui/overlay";
 import { auth } from "@/lib/api/auth";
-import { features } from "@/lib/features";
-import { currencies, formatMoney } from "@/lib/money";
+import { features, isBasic } from "@/lib/features";
+import { currencies } from "@/lib/money";
 import type { CurrencyCode, Settings, TeamMember } from "@/lib/types";
-import { cn, uid } from "@/lib/utils";
+import { uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
+import { PlanPanel } from "./plan-panel";
 import { SaveBar } from "./save-bar";
 
 const tabs = [
@@ -24,7 +25,7 @@ const tabs = [
 ] as const;
 type Tab = (typeof tabs)[number]["value"];
 
-export function SettingsView({ initialTab }: { initialTab?: string }) {
+export function SettingsView({ initialTab, payment }: { initialTab?: string; payment?: string }) {
   const saved = useData("settings");
   const platform = useData("platform");
   const { setRecord } = useApp.getState();
@@ -71,24 +72,30 @@ export function SettingsView({ initialTab }: { initialTab?: string }) {
               ["message", "A client asks a question", ""],
               ["expiring", "A quotation is about to expire", "Two days before the validity date"],
               ["product", "Product news", "At most once a month"],
-            ] as const).filter(([k]) => k !== "expiring" || features.reminders).map(([k, label, hint]) => (
+            ] as const).map(([k, label, hint]) => (
               <Switch key={k} label={label} hint={hint || undefined} checked={s.notify[k]} onChange={(v) => set({ notify: { ...s.notify, [k]: v } })} />
             ))}
           </div>
-          {features.reminders && <div className="max-w-2xl">
+          <div className="max-w-2xl">
             <h2 className="mt-9 mb-3 font-serif text-[17px]">Client reminders</h2>
-            <Switch label="Remind clients who have not replied" hint="A short email with a link back to the quotation" checked={s.reminders.enabled} onChange={(enabled) => set({ reminders: { ...s.reminders, enabled } })} />
-            {s.reminders.enabled && (
-              <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                <Field label="Days after sending"><NumberInput min={1} value={s.reminders.afterDays} onValue={(afterDays) => set({ reminders: { ...s.reminders, afterDays } })} /></Field>
-                <Field label="Days before it expires"><NumberInput value={s.reminders.beforeExpiryDays} onValue={(beforeExpiryDays) => set({ reminders: { ...s.reminders, beforeExpiryDays } })} /></Field>
-              </div>
+            {isBasic(saved.plan) ? (
+              <p className="text-sm text-muted">Emailing clients who have not replied is part of Pro. <button type="button" className="font-medium text-brand-700 underline" onClick={() => setTab("plan")}>See the plans</button></p>
+            ) : (
+              <>
+                <Switch label="Remind clients who have not replied" hint="A short email with a link back to the quotation" checked={s.reminders.enabled} onChange={(enabled) => set({ reminders: { ...s.reminders, enabled } })} />
+                {s.reminders.enabled && (
+                  <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                    <Field label="Days after sending"><NumberInput min={1} value={s.reminders.afterDays} onValue={(afterDays) => set({ reminders: { ...s.reminders, afterDays } })} /></Field>
+                    <Field label="Days before it expires"><NumberInput value={s.reminders.beforeExpiryDays} onValue={(beforeExpiryDays) => set({ reminders: { ...s.reminders, beforeExpiryDays } })} /></Field>
+                  </div>
+                )}
+              </>
             )}
-          </div>}
+          </div>
         </TabPanel>
 
         <TabPanel value="team"><TeamPanel /></TabPanel>
-        <TabPanel value="plan"><PlanPanel /></TabPanel>
+        <TabPanel value="plan"><PlanPanel payment={payment} /></TabPanel>
       </Tabs>
       {tab !== "team" && tab !== "plan" && (
         <SaveBar
@@ -167,7 +174,7 @@ function TeamPanel() {
         <Button type="submit" disabled={full}><UserPlus /> Invite</Button>
       </form>}
       <p className="mb-5 text-sm text-muted">
-        {team.length} of {plan?.seats} seats used. {full ? (features.paidPlans ? "Move to a larger plan to invite more people." : "All seats on your plan are in use.") : "Editors can create and send quotations. Viewers can only read them."}
+        {team.length} of {plan?.seats} seats used. {plan && team.length > plan.seats ? "Your team is larger than your plan allows, so only the owner can make changes. Remove people or move to a larger plan." : full ? (features.paidPlans ? "Move to a larger plan to invite more people." : "All seats on your plan are in use.") : "Editors can create and send quotations. Viewers can only read them."}
       </p>
       <Table>
         <thead><tr><Th>Person</Th><Th>Role</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
@@ -191,49 +198,3 @@ function TeamPanel() {
     </>
   );
 }
-
-function PlanPanel() {
-  const settings = useData("settings");
-  const plans = useData("plans").filter((p) => features.paidPlans || p.id === settings.plan);
-  const { setRecord } = useApp.getState();
-  const { ask, dialog } = useConfirm();
-  const current = plans.find((p) => p.id === settings.plan);
-  return (
-    <>
-      <div className={cn("grid border-y border-line", plans.length > 1 ? "md:grid-cols-3 md:divide-x md:divide-line" : "max-w-md")}>
-        {plans.map((p) => {
-          const on = p.id === settings.plan;
-          return (
-            <div key={p.id} className={cn("flex flex-col p-6 max-md:border-b max-md:border-line", on && "bg-brand-50")}>
-              <h2 className="flex items-center gap-2 font-serif text-lg">{p.name} {on && <Badge tone="brand">Your plan</Badge>}</h2>
-              <p className="mt-1 text-sm text-muted">{p.blurb}</p>
-              <p className="tabular mt-4 text-2xl font-semibold">{p.price ? formatMoney(p.price) : "Free"}{p.price > 0 && <span className="text-sm font-normal text-muted"> per month</span>}</p>
-              <ul className="mt-4 mb-6 space-y-2 text-sm">
-                <Feature>{p.quotesPerMonth ? `${p.quotesPerMonth} quotations a month` : "Unlimited quotations"}</Feature>
-                <Feature>{p.seats === 1 ? "One person" : `Up to ${p.seats} people`}</Feature>
-                {p.features.map((f) => <Feature key={f}>{f}</Feature>)}
-              </ul>
-              {features.paidPlans && <Button
-                className="mt-auto"
-                variant={p.price > (current?.price ?? 0) ? "primary" : "secondary"}
-                disabled={on}
-                onClick={() => ask({
-                  title: `Move to ${p.name}?`,
-                  body: p.price > (current?.price ?? 0) ? `You will be charged ${formatMoney(p.price)} per month from today.` : "The change takes effect at the end of the current billing month.",
-                  action: `Move to ${p.name}`,
-                  // INTEGRATION: open your payment provider's checkout here, then save on success.
-                  run: () => void setRecord("settings", { ...settings, plan: p.id }).then((ok) => ok && toast.success(`You are on ${p.name}`)),
-                })}
-              >
-                {on ? "Current plan" : `Choose ${p.name}`}
-              </Button>}
-            </div>
-          );
-        })}
-      </div>
-      {dialog}
-    </>
-  );
-}
-
-const Feature = ({ children }: { children: React.ReactNode }) => <li className="flex gap-2"><Check aria-hidden className="mt-0.5 size-4 shrink-0 text-brand-600" />{children}</li>;

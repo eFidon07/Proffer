@@ -94,7 +94,7 @@ Green is the ink of account books. Canary and rose are the second and third shee
 - Reported quotations, support inbox, payments, plan editing
 - Announcements that appear in the user app, platform settings, audit log
 
-**Built but hidden:** reminders, paid plans, refunds, trial length and "about to expire" emails. They have no server side yet. Turn each one on in `src/lib/features.ts` when it works.
+**Off until you turn it on:** selling plans (prices, checkout, trials, and what only paid plans include). Set `NEXT_PUBLIC_PAID_PLANS=1` once Paystack is set up. Until then everyone gets every feature within the Free limits.
 
 ## Structure
 
@@ -121,7 +121,7 @@ src/
     api/                   How the UI calls the backend, or the demo
     content/               Starter templates and plans, used by the landing page and the demo
     mock/                  Demo records. Downloaded only when the site runs on demo data
-    features.ts            Switches for parts that wait for server code
+    features.ts            Whether plans are for sale, and what Free leaves out
     types.ts  money.ts  design.ts  quotes.ts
   stores/app-store.ts      Client state with optimistic saves
 scripts/                   make-admin
@@ -156,6 +156,10 @@ Routes in `src/app/api` are thin. The work is in `src/server`:
 | `invitations.ts` | Team and account invitations, and admin sign-in |
 | `files.ts` | Moves images out of records |
 | `mail.ts` | Email |
+| `billing.ts` | Checkout, renewals, refunds, plans that end |
+| `paystack.ts` | Calls to Paystack, and webhook signatures |
+| `reminders.ts` | Client reminders and expiry warnings |
+| `daily.ts` | The daily job |
 
 | Route | Purpose |
 | --- | --- |
@@ -166,6 +170,9 @@ Routes in `src/app/api` are thin. The work is in `src/server`:
 | `GET /api/public/quotes/:id` | What a client sees. No sign-in |
 | `POST /api/public/quotes/:id/responses` | A client opens, asks, accepts, declines or reports |
 | `GET /api/files/:hash` | Logos, images and signatures |
+| `POST /api/billing/checkout`, `confirm`, `plan` | Pay for a plan, check a payment, move to a smaller plan |
+| `POST /api/paystack/webhook` | Paystack reports a payment or refund |
+| `GET /api/jobs/daily` | The daily job. Needs `CRON_SECRET` |
 | `/api/auth/*`, `POST /api/admin/sign-in` | Accounts. Most are Better Auth's own routes |
 
 Rules to keep when you change it:
@@ -179,12 +186,38 @@ Rules to keep when you change it:
 
 `src/proxy.ts` sends signed-out visitors to sign in. It only checks that a cookie exists, so the real checks are in the API.
 
-## Tests
+## Payments
 
-`npm test` starts the built site with a pretend mail server, and tests sign-in, privacy between businesses, signing, roles and admin work. It needs a MongoDB replica set used only for tests, and erases the database `proffer_test` on it each time.
+Paystack takes the money. Proffer keeps the dates, so prices can be edited in the admin console without touching Paystack.
+
+- **Paying:** the owner pays for one month on Paystack's page. Moving to a larger plan takes off what is left of the time already paid for. Moving to a smaller one waits until that time ends.
+- **Renewing:** a card that Paystack can charge again is charged by the daily job, up to a day before the month ends. If it fails, it is tried on four days in total, then the business moves to Free. Bank transfer and USSD cannot renew by themselves, so those owners get an email three days before, and three days' grace after.
+- **Only `settle()` gives paid time**, and only after asking Paystack what happened. A webhook or a returning customer just prompts that question, so a payment counts once however often it is reported.
+- **Refunds** are full, from **Plans and billing** in the admin console. The time bought ends when Paystack confirms the refund.
+- **Free leaves out** Pro templates, drawn signatures, automatic reminders and saving templates (`isBasic()`). If a team is larger than its plan, only the owner can make changes.
+
+To turn payments on:
+
+1. Open a Paystack account and finish their business checks.
+2. In the Paystack dashboard, set the webhook address to `https://your-site/api/paystack/webhook`, and generate a **webhook signing secret**.
+3. Add the Paystack values and `NEXT_PUBLIC_PAID_PLANS=1` in Vercel, then deploy again. Try it with test keys on a preview first.
+
+## The daily job
+
+`vercel.json` runs `/api/jobs/daily` at about 8am in Lagos. It reminds clients, warns businesses about quotations that are about to expire, renews plans and ends unpaid ones. Every step records what it did first, so running it twice does nothing twice. To run it by hand:
 
 ```bash
-NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run build
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/jobs/daily
+```
+
+A client gets at most two automatic reminders for each validity date, and none while their own question is waiting for an answer.
+
+## Tests
+
+`npm test` starts the built site with a pretend mail server and a pretend Paystack. It tests sign-in, privacy between businesses, signing, roles, admin work, payments and reminders. It needs a MongoDB replica set used only for tests, and erases the databases `proffer_test` and `proffer_test_billing` on it each time.
+
+```bash
+NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://localhost:3000 npm run build
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 ```
 

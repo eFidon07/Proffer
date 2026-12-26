@@ -13,9 +13,9 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { EmptyState, PageHeader, Section, StatusBadge } from "@/components/ui/misc";
 import { Menu, MenuItem, MenuSeparator, Modal, useConfirm } from "@/components/ui/overlay";
 import { daysUntil, formatDate, formatDateTime, now } from "@/lib/dates";
-import { features } from "@/lib/features";
+import { isBasic } from "@/lib/features";
 import { formatMoney, statusOf, totals } from "@/lib/money";
-import { activity, duplicateQuote, markSent, saveAsTemplate } from "@/lib/quotes";
+import { activity, duplicateQuote, saveAsTemplate } from "@/lib/quotes";
 import type { ActivityKind, Quote } from "@/lib/types";
 import { cn, plural, uid } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
@@ -42,6 +42,7 @@ function Detail({ q }: { q: Quote }) {
   const [name, setName] = useState("");
   const [reply, setReply] = useState("");
   const canEdit = useData("me").access !== "Viewer";
+  const basic = isBasic(useData("settings").plan);
   const status = statusOf(q);
   const open = status !== "accepted" && status !== "declined";
   const waiting = status === "sent" || status === "viewed";
@@ -66,17 +67,16 @@ function Detail({ q }: { q: Quote }) {
         actions={
           <>
             {canEdit && open && <ButtonLink variant="secondary" href={`/quotes/${q.id}/edit`}><Pencil /> Edit</ButtonLink>}
-            {!canEdit ? null : waiting && features.reminders ? (
-              <Button onClick={() => void markSent(q, `Reminder sent to ${q.client.email || "the client"}`).then((ok) => ok && toast.success("Reminder sent"))}><Bell /> Send reminder</Button>
-            ) : open ? (
-              <Button onClick={() => setSending(true)}><Send /> {waiting ? "Send again" : "Send"}</Button>
-            ) : null}
+            {canEdit && open && <Button onClick={() => setSending(true)}>{waiting ? <><Bell /> Send reminder</> : <><Send /> Send</>}</Button>}
             <Menu trigger={<Button variant="secondary" className="px-3" aria-label="More actions"><MoreHorizontal /></Button>}>
               <MenuItem href={`/q/${q.id}?preview=1`} target="_blank"><Eye /> Open client view</MenuItem>
               <MenuItem href={`/q/${q.id}?preview=1&print=1`} target="_blank"><Printer /> Print or save PDF</MenuItem>
-              {waiting && features.reminders && <MenuItem onClick={() => setSending(true)}><Send /> Send again</MenuItem>}
               <MenuItem onClick={() => void duplicateQuote(q).then((c) => c && router.push(`/quotes/${c.id}/edit`))}><Copy /> Duplicate</MenuItem>
-              <MenuItem onClick={() => { setName(q.title); setNaming(true); }}><LayoutTemplate /> Save as template</MenuItem>
+              <MenuItem onClick={() => {
+                if (basic) return void toast.info("Saving templates is part of Pro", { action: { label: "See plans", onClick: () => router.push("/settings?tab=plan") } });
+                setName(q.title);
+                setNaming(true);
+              }}><LayoutTemplate /> Save as template</MenuItem>
               {open && status !== "draft" && (
                 <>
                   <MenuSeparator />

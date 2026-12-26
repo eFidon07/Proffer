@@ -61,7 +61,7 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 ### Things the UI says it does
 
 - [x] **[UI + Backend]** Email a quotation. People must confirm their own address first, and a business can send 100 a day.
-- [ ] **[UI + Backend]** "Send reminder", and the automatic reminders in Settings. Hidden until `reminders` is on in `src/lib/features.ts`.
+- [x] **[UI + Backend]** "Send reminder", and the automatic reminders in Settings. They need `CRON_SECRET` in Vercel.
 - [x] **[Backend]** Email the client when the business replies to a question.
 - [x] **[Backend]** Team and user invitations.
 - [x] **[Backend]** Suspending a user blocks sign-in and their client links. Removing a reported quotation disables its link.
@@ -70,15 +70,19 @@ Hide the button for anything that is not ready, rather than let it pretend.
 
 ### Payments
 
-Skip this section if you launch with the Free plan only. Paid plans, refunds and retries are hidden until `paidPlans` and `refunds` are on in `src/lib/features.ts`. Turn each one on only when its items below are done.
+You can launch with the Free plan only and do this later. Nothing is sold until `NEXT_PUBLIC_PAID_PLANS=1`. The README has the steps.
 
-- [ ] **[Business]** Open an account with a payment provider that supports your customers' countries.
-- [ ] **[UI]** Open checkout from the Plan tab (`settings-view.tsx`). Choosing a plan switches it for free today.
-- [ ] **[Backend]** Change plans only after the provider confirms payment by webhook.
-- [ ] **[Backend]** Connect refunds and retries (`src/features/admin/billing-view.tsx`).
-- [x] **[Backend]** Enforce quotations a month and seats. On Free that is **5 quotations a month and one person**, and nobody can upgrade until paid plans are on. Admins can change the limits under Plans and billing, or move a user to another plan.
-- [ ] **[Backend]** Enforce Pro templates.
-- [ ] **[UI]** Load landing page prices from the backend. They come from `src/lib/content/plans.ts`, so an admin's price change does not appear there.
+- [ ] **[Business]** Open a Paystack account and finish their business checks. They can take a while, so start early.
+- [ ] **[Business]** Use a paid Vercel plan once you charge money. Check their terms: the free one is meant for personal projects.
+- [ ] **[Backend]** Add the Paystack keys and the webhook address, then test with **test keys** on a preview: card, bank transfer, a declined card, a renewal and a refund. So far this ran only against a pretend Paystack.
+- [x] **[UI + Backend]** Pay for a plan on Paystack's page.
+- [x] **[Backend]** Change plans only after Paystack confirms the payment.
+- [x] **[Backend]** Refund payments, and try failed cards again.
+- [x] **[Backend]** Enforce quotations a month and seats. On Free that is **5 quotations a month and one person**. Admins can change the limits under Plans and billing, or move a user to another plan.
+- [x] **[Backend]** Enforce what only paid plans include: Pro templates, drawn signatures, automatic reminders and saving templates.
+- [x] **[UI]** Load landing page prices from the backend.
+- [ ] **[Business]** Write a refund policy, and ask an accountant about VAT on what you charge.
+- [ ] **[Backend]** Handle disputed payments (chargebacks). For now, watch for them on the Paystack dashboard.
 
 ### Legal and identity
 
@@ -107,7 +111,7 @@ Skip this section if you launch with the Free plan only. Paid plans, refunds and
 - [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
 - [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.
 - [x] **[Backend]** Follow each user's notification choices.
-- [ ] **[Backend]** Email people about quotations that are about to expire. It needs a daily job, such as Vercel Cron. The switch is hidden until `reminders` is on.
+- [x] **[Backend]** Email people about quotations that are about to expire.
 - [x] **[Backend]** Write the audit log on the server.
 - [x] **[Backend]** Count template use, and calculate the numbers on the admin overview.
 - [x] **[UI]** Replace "Admin User" with the signed-in admin's name (`audit.ts` and `shell.tsx`).

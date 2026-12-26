@@ -1,4 +1,4 @@
-import type { AdminUser, Announcement, AuditEntry, CollectionName, Plan, RecordName, Report, Template, Ticket } from "./types";
+import type { AdminUser, Announcement, AuditEntry, CollectionName, Payment, Plan, RecordName, Report, Template, Ticket } from "./types";
 
 type Entry = Pick<AuditEntry, "area" | "action" | "target">;
 
@@ -35,6 +35,10 @@ export function describeChange(name: CollectionName | RecordName, before: unknow
       const [a, b] = [before as Announcement | undefined, after as Announcement | undefined];
       const action = !b ? "Deleted announcement" : b.live ? "Published announcement" : "Stopped announcement";
       return { area: "Settings", action, target: (b ?? a)!.title };
+    }
+    case "payments": {
+      const [a, b] = [before as Payment, after as Payment];
+      return a.status !== b.status ? { area: "Billing", action: "Refunded payment", target: `${b.userName}, ${b.id}` } : null;
     }
     case "plans":
       return { area: "Billing", action: "Edited plan", target: (after as Plan).name };

@@ -76,6 +76,8 @@ export function duplicateQuote(q: Quote) {
   const copy: Quote = {
     ...structuredClone(q),
     ...copyContent(q),
+    // A copy is their own work, so it does not count as using the template again.
+    templateId: undefined,
     id: uid("q"),
     number: expectedNumber(),
     title: `${q.title} (copy)`,

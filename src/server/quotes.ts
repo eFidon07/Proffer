@@ -2,6 +2,7 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { ObjectId } from "mongodb";
 import type { ClientResponse, PublicQuote, SendInput } from "@/lib/api/types";
+import { isBasic } from "@/lib/features";
 import { totals } from "@/lib/money";
 import { site } from "@/lib/site";
 import type { Activity, ActivityKind, Brand, Quote } from "@/lib/types";
@@ -15,7 +16,7 @@ import * as schemas from "./schemas";
 import { getSession, requireAccess, type Session } from "./session";
 
 const now = () => new Date().toISOString();
-const entry = (kind: ActivityKind, text: string): Activity => ({ id: uid("ac"), kind, text, at: now() });
+export const entry = (kind: ActivityKind, text: string): Activity => ({ id: uid("ac"), kind, text, at: now() });
 const isLocked = (q: StoredQuote) => q.status === "accepted" || q.status === "declined";
 
 /** The last day counts everywhere on Earth, so this is a little later than what the screens show. */
@@ -23,14 +24,14 @@ const isExpired = (q: Pick<Quote, "validUntil">) => Date.now() > Date.parse(`${q
 
 /** Leaves out what only the server needs. */
 export function toQuote(q: StoredQuote): Quote {
-  const { businessId: _b, version: _v, editedBy: _e, sentAt: _s, removed: _r, evidence: _x, ...rest } = withId(q);
+  const { businessId: _b, version: _v, editedBy: _e, sentAt: _s, removed: _r, evidence: _x, reminded: _d, ...rest } = withId(q);
   return rest;
 }
 
 /* ---------- The business's side ---------- */
 
 /** Applies a change to the newest copy, and starts again if someone else wrote in between. */
-async function change(id: string, businessId: string | null, edit: (q: StoredQuote) => StoredQuote | Promise<StoredQuote>) {
+export async function change(id: string, businessId: string | null, edit: (q: StoredQuote) => StoredQuote | Promise<StoredQuote>) {
   const { quotes } = await getDb();
   for (let attempt = 0; attempt < 6; attempt++) {
     const stored = await quotes.findOne(businessId ? { _id: id, businessId } : { _id: id });
@@ -71,6 +72,8 @@ async function create(s: Session, input: schemas.QuoteInput) {
     if (used >= plan.quotesPerMonth)
       throw new HttpError(403, `Your plan includes ${plan.quotesPerMonth} quotations a month, and you have used them all. You can create more from the 1st.`);
   }
+  const template = input.templateId ? await d.templates.findOne({ _id: input.templateId }) : null;
+  if (template?.tier === "pro" && isBasic(s.business.settings.plan)) throw new HttpError(403, "This template is part of Pro. Choose a plan in Settings to use it.");
   const { id, status: _s, messages: _m, revision: _r, brand: _b, ...rest } = input;
   const quote: StoredQuote = {
     ...rest,
@@ -168,7 +171,7 @@ export async function removeQuote(s: Session, id: string) {
 
 const canEmail = (s: Session) => s.user.emailVerified;
 
-const fromBusiness = (s: Session, q: StoredQuote) => {
+export const fromBusiness = (s: { business: Business; user: { email: string } }, q: StoredQuote) => {
   const brand = q.brand ?? s.business.brand;
   return {
     from: brand.businessName.replace(/[\r\n]/g, " "),
@@ -203,7 +206,7 @@ export async function emailQuote(s: Session, id: string, input: SendInput): Prom
       return {
         ...sent,
         ...(renewed && { validUntil: input.validUntil!, revision: x.revision + 1, editedBy: s.user.id }),
-        activity: [entry(first ? "sent" : "reminder", `Sent to ${input.to}`), ...x.activity],
+        activity: [entry(first ? "sent" : "reminder", `${first ? "Sent" : "Reminder sent"} to ${input.to}`), ...x.activity],
         updatedAt: now(),
       };
     }),
@@ -239,11 +242,11 @@ export async function getPublicQuote(req: Request, id: string): Promise<PublicQu
   }
   const platform = (await (await getDb()).platform.findOne({ _id: "platform" }))!;
   const brand = quote.brand ?? business.brand;
-  return { quote: toPublic(quote, brand), brand, platform: { drawnSignatures: platform.drawnSignatures, clientMessages: platform.clientMessages } };
+  return { quote: toPublic(quote, brand), brand, platform: { drawnSignatures: platform.drawnSignatures && !isBasic(business.settings.plan), clientMessages: platform.clientMessages } };
 }
 
 /** Tells everyone in the business, in the app and by email for those who want it. */
-async function tellBusiness(business: Business, q: StoredQuote, kind: "viewed" | "accepted" | "message", text: string) {
+export async function tellBusiness(business: Business, q: StoredQuote, kind: "viewed" | "accepted" | "message" | "expiring", text: string) {
   const d = await getDb();
   const members = await d.members.find({ businessId: business._id, removed: false }).toArray();
   if (!members.length) return;
@@ -264,7 +267,7 @@ export async function respond(req: Request, id: string, raw: ClientResponse): Pr
   const { business } = found;
   const platform = (await d.platform.findOne({ _id: "platform" }))!;
   if (raw.kind === "message" && !platform.clientMessages) throw new HttpError(403, "Questions are turned off. Contact the business directly.");
-  if (raw.kind === "accept" && raw.mode === "drawn" && !platform.drawnSignatures) throw new HttpError(403, "Type your name to sign.");
+  if (raw.kind === "accept" && raw.mode === "drawn" && (!platform.drawnSignatures || isBasic(business.settings.plan))) throw new HttpError(403, "Type your name to sign.");
   if (raw.kind === "accept" && raw.mode === "drawn" && !raw.signature) throw new HttpError(422, "Draw your signature first.");
   const r = await storeImages(raw);
 

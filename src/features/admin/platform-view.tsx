@@ -39,7 +39,7 @@ export function PlatformView() {
         </Section>
         <Section title="Business">
           {features.paidPlans && <div className="mb-6 grid gap-4 sm:grid-cols-2">
-            <Field label="Free trial (days)"><NumberInput value={p.trialDays} onValue={(trialDays) => set({ trialDays })} /></Field>
+            <Field label="Free trial (days)" hint="New accounts start on Pro for this long, without a card. 0 turns trials off."><NumberInput value={p.trialDays} onValue={(trialDays) => set({ trialDays })} /></Field>
           </div>}
           <fieldset>
             <legend className="mb-3 text-[13px] font-medium">Currencies users can choose</legend>

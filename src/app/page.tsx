@@ -2,13 +2,10 @@ import { Check, Eye, MessageSquare, Send } from "lucide-react";
 import Link from "next/link";
 import { ButtonLink } from "@/components/ui/button";
 import { Logo } from "@/components/ui/misc";
+import { Pricing } from "@/features/landing/pricing";
 import { PaperStack } from "@/features/landing/paper-stack";
 import { RebrandDemo } from "@/features/landing/rebrand-demo";
-import { plans } from "@/lib/content/plans";
-import { features as enabled } from "@/lib/features";
-import { formatMoney } from "@/lib/money";
 import { site } from "@/lib/site";
-import { cn } from "@/lib/utils";
 
 const journey = [
   { icon: Send, title: "You send it", body: "By email, WhatsApp or a link. Your client does not need an account." },
@@ -22,11 +19,9 @@ const features = [
   ["Drag, hide and reorder", "Add timelines, payment schedules, images and terms, then put them in the order you want."],
   ["A price list that types for you", "Save the items you quote often and add them in two clicks."],
   ["Discount, tax and deposits", "Worked out as you type, in naira, cedis, shillings, rand, dollars, pounds or euros."],
-  ...(enabled.reminders ? [["Reminders", "A polite nudge before a quotation expires, sent for you."]] : []),
+  ["Reminders", "A polite nudge to clients who have not replied, sent for you."],
   ["Undo everything", "Every change saves by itself and can be stepped back."],
 ];
-
-const offered = plans.filter((p) => enabled.paidPlans || p.price === 0);
 
 export default function LandingPage() {
   return (
@@ -89,21 +84,7 @@ export default function LandingPage() {
 
         <section id="pricing" className="mx-auto max-w-6xl scroll-mt-6 px-5 pb-20 sm:px-8 sm:pb-28">
           <h2 className="font-serif text-3xl leading-tight sm:text-4xl">Pricing</h2>
-          <div className={cn("mt-10 grid border-y-2 border-brand-600", offered.length > 1 ? "md:grid-cols-3 md:divide-x md:divide-line" : "max-w-md")}>
-            {offered.map((p) => (
-              <div key={p.id} className="flex flex-col py-8 max-md:not-first:border-t max-md:not-first:border-line md:px-8 md:first:pl-0 md:last:pr-0">
-                <h3 className="font-serif text-xl">{p.name}</h3>
-                <p className="mt-1 text-[15px] text-muted">{p.blurb}</p>
-                <p className="tabular mt-6 text-3xl font-semibold tracking-tight">{p.price ? formatMoney(p.price) : "Free"}{p.price > 0 && <span className="text-base font-normal tracking-normal text-muted"> per month</span>}</p>
-                <ul className="mt-6 mb-8 space-y-2.5 text-[15px]">
-                  {[p.quotesPerMonth ? `${p.quotesPerMonth} quotations a month` : "Unlimited quotations", p.seats === 1 ? "One person" : `Up to ${p.seats} people`, ...p.features].map((f) => (
-                    <li key={f} className="flex gap-2.5"><Check aria-hidden className="mt-1 size-4 shrink-0 text-brand-600" />{f}</li>
-                  ))}
-                </ul>
-                <ButtonLink href="/signup" variant={p.id === "pro" ? "primary" : "secondary"} className="mt-auto">{p.price ? `Choose ${p.name}` : "Start free"}</ButtonLink>
-              </div>
-            ))}
-          </div>
+          <Pricing />
         </section>
       </main>
 

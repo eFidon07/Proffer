@@ -1,136 +1,10 @@
-// Runs the built site against a real database and a pretend mail server.
-//   TEST_MONGODB_URI=mongodb://127.0.0.1:27017/?replicaSet=rs0 npm test
-// Build first, with NEXT_PUBLIC_API_URL=/api. The database "proffer_test" is erased each time.
+// Accounts, quotations, teams and admins. The README says how to run it.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { after, before, test } from "node:test";
-import { MongoClient } from "mongodb";
-import { SMTPServer } from "smtp-server";
+import { PNG, browser, random, uid, ok, is, mailTo, tokenIn, signUp, draft, save, total, newQuote, sentQuote, accept, respond, site, start, stop } from "./helpers.mjs";
 
-const uri = process.env.TEST_MONGODB_URI;
-if (!uri) throw new Error("Set TEST_MONGODB_URI to a MongoDB replica set that is only for tests.");
-const PORT = 3399;
-const SITE = `http://localhost:${PORT}`;
-const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-
-const client = new MongoClient(uri);
-const db = client.db("proffer_test");
-const mails = [];
-const smtp = new SMTPServer({
-  authOptional: true,
-  disabledCommands: ["STARTTLS"],
-  onData(stream, session, done) {
-    let raw = "";
-    stream.on("data", (c) => (raw += c));
-    stream.on("end", () => {
-      // Undo the line wrapping that email uses, so links are in one piece.
-      const text = raw.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
-      mails.push({ to: session.envelope.rcptTo.map((r) => r.address), text });
-      done();
-    });
-  },
-});
-let server;
-let log = "";
-
-before(async () => {
-  await client.connect();
-  await db.dropDatabase();
-  await new Promise((ok) => smtp.listen(0, "127.0.0.1", ok));
-  const target = new URL(uri);
-  target.pathname = "/proffer_test";
-  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-    env: {
-      ...process.env, MONGODB_URI: target.href, BETTER_AUTH_SECRET: "only-for-tests-only-for-tests-only-for-tests", NEXT_PUBLIC_SITE_URL: SITE,
-      SMTP_URL: `smtp://127.0.0.1:${smtp.server.address().port}`, MAIL_FROM: "hello@proffer.example",
-    },
-  });
-  server.stdout.on("data", (c) => (log += c));
-  server.stderr.on("data", (c) => (log += c));
-  for (let i = 0; i < 100; i++) {
-    if (await fetch(SITE).then((r) => r.ok, () => false)) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  throw new Error(`The site did not start.\n${log}`);
-});
-after(async () => {
-  server?.kill();
-  smtp.close();
-  await client.close();
-});
-
-/* ---------- Helpers ---------- */
-
-let people = 0;
-/** A browser: keeps its cookies, and has its own network address. */
-function browser() {
-  const ip = `203.0.113.${++people}`;
-  let cookie = "";
-  return async function call(method, path, body, headers = {}) {
-    const res = await fetch(`${SITE}/api${path}`, {
-      method, redirect: "manual",
-      headers: { "Content-Type": "application/json", Origin: SITE, "X-Forwarded-For": ip, ...(cookie && { cookie }), ...headers },
-      body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
-    });
-    const set = res.headers.getSetCookie();
-    if (set.length) cookie = set.map((c) => c.split(";")[0]).filter((c) => !c.endsWith("=")).join("; ");
-    const text = await res.text();
-    let json;
-    try { json = JSON.parse(text); } catch { json = text; }
-    return { status: res.status, body: json, headers: res.headers, cookie };
-  };
-}
-const random = (n) => Array.from({ length: n }, () => "abcdefghijkmnpqrstuvwxyz23456789"[Math.floor(Math.random() * 32)]).join("");
-const uid = (p) => `${p}_${random(26)}`;
-const ok = (r) => (assert.equal(r.status, 200, JSON.stringify(r.body)), r.body);
-const is = (status, r) => (assert.equal(r.status, status, JSON.stringify(r.body)), r.body);
-
-async function mailTo(address, contains = "") {
-  for (let i = 0; i < 50; i++) {
-    const at = mails.findLastIndex((m) => m.to.includes(address) && m.text.includes(contains));
-    if (at >= 0) return mails.splice(at, 1)[0].text;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`No email to ${address} with "${contains}".\n${log}`);
-}
-const tokenIn = (mail) => decodeURIComponent(/token=([\w.%-]+)/.exec(mail)[1]);
-
-async function signUp(email, business = "Acme", { confirm = true } = {}) {
-  const call = browser();
-  ok(await call("POST", "/auth/sign-up/email", { name: `Owner of ${business}`, email, password: "correct horse", businessName: business }));
-  const mail = await mailTo(email, "confirm-email");
-  if (confirm) ok(await call("GET", `/auth/verify-email?token=${encodeURIComponent(tokenIn(mail))}`));
-  return call;
-}
-
-function draft(template, extra = {}) {
-  const { title, currency, taxLabel, taxRate, discount, items, blocks, design } = template;
-  const at = new Date().toISOString();
-  const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
-  return {
-    title, currency, taxLabel, taxRate, discount, items, blocks, design, id: uid("q"), number: "guess", clientId: "",
-    client: { name: "Ada Client", company: "Client Ltd", email: "ada@client.example", phone: "", address: "" }, status: "draft",
-    issueDate: day(0), validUntil: day(21), templateId: template.id, views: 0, activity: [{ id: uid("ac"), kind: "created", text: "Created", at }],
-    messages: [], revision: 1, internalNote: "secret margin 40%", archived: false, createdAt: at, updatedAt: at, ...extra,
-  };
-}
-const save = (call, q) => call("PUT", `/data/quotes/${q.id}`, q);
-const round = (n) => Math.round(n * 100) / 100;
-function total(q, chosen = []) {
-  const sub = q.items.filter((i) => !i.optional || chosen.includes(i.id)).reduce((s, i) => s + round(i.qty * i.price), 0);
-  const off = q.discount.type === "percent" ? (sub * q.discount.value) / 100 : q.discount.value;
-  return round((sub - off) * (1 + q.taxRate / 100));
-}
-async function newQuote(call, extra) {
-  const { templates } = ok(await call("GET", "/data?scope=app"));
-  return ok(await save(call, draft(templates.find((t) => t.id === "tpl_web"), extra)));
-}
-async function sentQuote(call, extra) {
-  const q = await newQuote(call, extra);
-  return ok(await save(call, { ...q, status: "sent" }));
-}
-const accept = (q, extra = {}) => ({ kind: "accept", name: "Ada Client", mode: "typed", optionalItemIds: [], revision: q.revision, total: total(q), ...extra });
-const respond = (call, q, r) => call("POST", `/public/quotes/${q.id}/responses`, r);
+before(() => start("proffer_test", 3399));
+after(stop);
 
 /* ---------- Sign-in ---------- */
 
@@ -185,9 +59,9 @@ test("nobody can give themselves admin rights or a paid plan", async () => {
 
 test("pages need a session, and changes must come from the site", async () => {
   for (const [page, to] of [["/dashboard", "/login"], ["/quotes/x/edit", "/login"], ["/admin", "/admin-login"], ["/admin/users", "/admin-login"]]) {
-    const res = await fetch(SITE + page, { redirect: "manual" });
+    const res = await fetch(site.url + page, { redirect: "manual" });
     assert.equal(res.status, 307, page);
-    assert.equal(new URL(res.headers.get("location"), SITE).pathname, to);
+    assert.equal(new URL(res.headers.get("location"), site.url).pathname, to);
   }
   const call = await signUp("origin@a.example");
   const { brand } = ok(await call("GET", "/data?scope=app"));
@@ -250,6 +124,7 @@ test("numbers are assigned by the server and never repeat", async () => {
 test("a client opens, asks, picks an option and signs", async () => {
   const call = await signUp("journey@a.example", "Journey Ltd");
   const { brand } = ok(await call("GET", "/data?scope=app"));
+  await site.db.collection("businesses").updateOne({ "brand.businessName": "Journey Ltd" }, { $set: { "settings.plan": "pro" } }); // drawn signatures
   ok(await call("PUT", "/data/brand", { ...brand, logo: PNG }));
   const q = await newQuote(call);
   const visitor = browser();
@@ -260,7 +135,7 @@ test("a client opens, asks, picks an option and signs", async () => {
   assert.equal(sent.status, "sent");
   assert.equal(sent.activity[0].text, "Sent to ada@client.example");
   const mail = await mailTo("ada@client.example", "Hello Ada");
-  assert.ok(mail.includes(`${SITE}/q/${q.id}`));
+  assert.ok(mail.includes(`${site.url}/q/${q.id}`));
   assert.ok(mail.includes("Journey Ltd via Proffer"));
 
   // Later Brand kit edits do not reach a sent quotation.
@@ -268,7 +143,7 @@ test("a client opens, asks, picks an option and signs", async () => {
   const seen = ok(await visitor("GET", `/public/quotes/${q.id}`));
   assert.equal(seen.brand.businessName, "Journey Ltd");
   assert.match(seen.brand.logo, /^\/api\/files\/[0-9a-f]{64}$/);
-  const image = await fetch(SITE + seen.brand.logo);
+  const image = await fetch(site.url + seen.brand.logo);
   assert.equal(image.headers.get("content-type"), "image/png");
   assert.equal(seen.quote.internalNote, "");
   assert.deepEqual(seen.quote.activity, []);
@@ -298,7 +173,7 @@ test("a client opens, asks, picks an option and signs", async () => {
   assert.match(done.acceptance.signature, /^\/api\/files\//);
   await mailTo("journey@a.example", "accepted");
 
-  const stored = await db.collection("quotes").findOne({ _id: q.id });
+  const stored = await site.db.collection("quotes").findOne({ _id: q.id });
   assert.equal(stored.evidence.total, total(replied, [option]));
   assert.ok(stored.evidence.ip.startsWith("203.0.113."));
 
@@ -387,7 +262,7 @@ test("teams: invitations, roles and removal", async () => {
   const invite = (email, role = "Viewer") => ({ id: uid("tm"), name: "", email, role, status: "invited" });
   const first = invite("viewer@t.example");
   is(403, await owner("PUT", `/data/team/${first.id}`, first)); // Free has one seat
-  await db.collection("businesses").updateOne({ "brand.businessName": "Team Ltd" }, { $set: { "settings.plan": "pro" } });
+  await site.db.collection("businesses").updateOne({ "brand.businessName": "Team Ltd" }, { $set: { "settings.plan": "pro" } });
   ok(await owner("PUT", `/data/team/${first.id}`, first));
   const token = tokenIn(await mailTo("viewer@t.example", "accept-invitation"));
 
@@ -434,7 +309,7 @@ test("teams: invitations, roles and removal", async () => {
 test("admins: moderation, suspension, support, invitations and the audit log", async () => {
   const user = await signUp("customer@m.example", "Customer Ltd");
   await signUp("admin@m.example", "Proffer HQ");
-  await db.collection("user").updateOne({ email: "admin@m.example" }, { $set: { role: "admin" } });
+  await site.db.collection("user").updateOne({ email: "admin@m.example" }, { $set: { role: "admin" } });
   const admin = browser();
   ok(await admin("POST", "/admin/sign-in", { email: "admin@m.example", password: "correct horse" }));
 
@@ -517,5 +392,5 @@ test("repeated sign-in attempts are stopped", async () => {
 });
 
 test("nothing failed on the server along the way", () => {
-  assert.ok(!/Error|⨯/.test(log), log);
+  assert.ok(!/Error|⨯/.test(site.log), site.log);
 });

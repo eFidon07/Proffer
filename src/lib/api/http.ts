@@ -43,6 +43,9 @@ export const httpApi: Api = {
   remove: (collection, itemId) => send("DELETE", `/data/${collection}/${id(itemId)}`),
   saveRecord: (name, value) => send("PUT", `/data/${name}`, value),
   emailQuote: (quoteId, input) => send("POST", `/quotes/${id(quoteId)}/send`, input),
+  startCheckout: (plan) => send("POST", "/billing/checkout", { plan }),
+  changePlan: (plan) => send("POST", "/billing/plan", { plan }),
+  confirmPayment: (reference) => send("POST", "/billing/confirm", { reference }),
   async publicQuote(quoteId) {
     try {
       return await request(`/public/quotes/${id(quoteId)}`);

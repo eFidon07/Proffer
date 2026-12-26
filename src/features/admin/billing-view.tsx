@@ -8,14 +8,13 @@ import { Field, Input, NumberInput, Textarea } from "@/components/ui/field";
 import { Badge, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
 import { formatDate } from "@/lib/dates";
-import { features } from "@/lib/features";
 import { formatMoney } from "@/lib/money";
 import type { Payment, Plan } from "@/lib/types";
 import { plural } from "@/lib/utils";
 import { useApp, useData } from "@/stores/app-store";
 import { planNames } from "./users-view";
 
-const state = { paid: { label: "Paid", tone: "good" }, failed: { label: "Failed", tone: "bad" }, refunded: { label: "Refunded", tone: "neutral" } } as const;
+const state = { paid: { label: "Paid", tone: "good" }, failed: { label: "Failed", tone: "bad" }, refunding: { label: "Refund on its way", tone: "warn" }, refunded: { label: "Refunded", tone: "neutral" } } as const;
 
 export function BillingView() {
   const payments = useData("payments");
@@ -27,11 +26,8 @@ export function BillingView() {
   const [open, setOpen] = useState(false);
   const set = (p: Partial<Plan>) => setEditing((x) => x && { ...x, ...p });
 
-  // INTEGRATION: refunds and retries should go through your payment provider.
-  const settle = async (p: Payment, status: Payment["status"], action: string) => {
-    if (await put("payments", { ...p, status })) {
-      toast.success(`${action}: ${p.id}`);
-    }
+  const refund = async (p: Payment) => {
+    if (await put("payments", { ...p, status: "refunding" })) toast.success(`Refund started: ${p.id}`);
   };
 
   return (
@@ -50,8 +46,7 @@ export function BillingView() {
                   <Td><Badge tone={state[p.status].tone}>{state[p.status].label}</Badge></Td>
                   <Td className="tabular text-right font-medium">{formatMoney(p.amount)}</Td>
                   <Td className="w-24 text-right">
-                    {features.refunds && p.status === "paid" && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back to the original payment method. This cannot be undone.", action: "Refund payment", danger: true, run: () => void settle(p, "refunded", "Refunded payment") })}>Refund</Button>}
-                    {features.refunds && p.status === "failed" && <Button variant="ghost" size="sm" aria-label={`Retry ${p.id}`} onClick={() => void settle(p, "paid", "Retried payment")}>Retry</Button>}
+                    {p.status === "paid" && <Button variant="ghost" size="sm" aria-label={`Refund ${p.id}`} onClick={() => ask({ title: `Refund ${formatMoney(p.amount)} to ${p.userName}?`, body: "The full amount goes back the way it was paid. If this was their newest payment, the time it bought ends when the refund is complete. This cannot be undone.", action: "Refund payment", danger: true, run: () => void refund(p) })}>Refund</Button>}
                   </Td>
                 </tr>
               ))}
@@ -75,7 +70,7 @@ export function BillingView() {
           </Table>
         </TabPanel>
       </Tabs>
-      <Modal open={open} onOpenChange={setOpen} title={`Edit ${editing?.name ?? "plan"}`} description="Price changes apply to new subscriptions. Current subscribers keep their price until renewal.">
+      <Modal open={open} onOpenChange={setOpen} title={`Edit ${editing?.name ?? "plan"}`} description="People who already pay keep their price until their next payment. We email them the new one first.">
         {editing && (
           <form
             className="grid gap-4 sm:grid-cols-2"

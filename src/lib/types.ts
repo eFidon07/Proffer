@@ -242,8 +242,23 @@ export interface Payment {
   plan: PlanId;
   amount: number;
   method: string;
-  status: "paid" | "failed" | "refunded";
+  status: "paid" | "failed" | "refunding" | "refunded";
   at: string;
+}
+
+/** What an owner sees about their paid plan or trial. Null on Free, and when an admin gave the plan away. */
+export interface Billing {
+  trial: boolean;
+  /** What a month cost when it was last paid. */
+  price: number;
+  paidUntil: string;
+  /** The plan that follows when the paid time ends, if it is a different one. */
+  nextPlan: PlanId | null;
+  /** The card that renews the plan, such as "Visa ending 4081". Null when it does not renew by itself. */
+  card: string | null;
+  method: string;
+  /** The last charge failed, and will be tried again. */
+  pastDue: boolean;
 }
 
 export interface AuditEntry {
@@ -343,4 +358,4 @@ export interface Records {
 
 export type CollectionName = keyof Collections;
 export type RecordName = keyof Records;
-export type Database = { [K in CollectionName]: Collections[K][] } & Records & { me: Me };
+export type Database = { [K in CollectionName]: Collections[K][] } & Records & { me: Me; billing: Billing | null };

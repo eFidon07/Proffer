@@ -5,16 +5,19 @@ import type { ZodType } from "zod";
 import type { Scope } from "@/lib/api/types";
 import { describeChange } from "@/lib/audit";
 import { formatDate } from "@/lib/dates";
+import { isBasic } from "@/lib/features";
 import { site } from "@/lib/site";
-import type { AdminUser, CollectionName, Database, Metrics, RecordName, Settings, TeamMember, Template, Ticket } from "@/lib/types";
+import type { AdminUser, CollectionName, Database, Metrics, Payment, RecordName, Settings, TeamMember, Template, Ticket } from "@/lib/types";
 import { uid } from "@/lib/utils";
 import { getAuth } from "./auth";
-import { getDb, withId, type AuthUser, type Business, type Db } from "./db";
+import { billingOf, refundPayment } from "./billing";
+import { getDb, withId, type AuthUser, type Business, type Db, type StoredPayment } from "./db";
 import { siteUrl } from "./env";
 import { storeImages } from "./files";
 import { HttpError, isDuplicate, limit, readBody } from "./http";
 import { invite } from "./invitations";
 import { sendMailLater } from "./mail";
+import { plansOf } from "./plans";
 import { removeQuote, saveQuote, toQuote } from "./quotes";
 import * as schemas from "./schemas";
 import { requireAccess, requireAdmin, requireSession, type Session, type User } from "./session";
@@ -39,6 +42,12 @@ function toTicket(t: Ticket & { userId?: unknown }): Ticket {
   return rest;
 }
 
+/** People who opened the checkout and left are not payments. */
+const settled = { status: { $nin: ["pending" as const, "abandoned" as const] } };
+const toPayment = ({ _id: id, userName, plan, amount, method, status, at }: StoredPayment): Payment => ({
+  id, userName, plan, amount, method, at, status: status as Payment["status"],
+});
+
 async function teamOf(d: Db, businessId: string): Promise<TeamMember[]> {
   const [members, invited] = await Promise.all([
     d.members.find({ businessId, removed: false }).toArray(),
@@ -60,8 +69,6 @@ async function platformOf(d: Db) {
   return platform;
 }
 
-const planOrder = { free: 0, pro: 1, business: 2 };
-const plansOf = async (d: Db) => (await d.plans.find().toArray()).map((p) => withId(p)).sort((a, b) => planOrder[a.id] - planOrder[b.id]);
 
 async function loadApp(s: Session): Promise<Partial<Database>> {
   const d = await getDb();
@@ -93,6 +100,7 @@ async function loadApp(s: Session): Promise<Partial<Database>> {
     settings: settingsOf(s.user, s),
     platform,
     me: { name: s.user.name, admin: s.user.admin, access: s.member.access },
+    billing: s.member.access === "Owner" ? billingOf(s.business) : null,
   };
 }
 
@@ -158,7 +166,7 @@ async function loadAdmin(user: User): Promise<Partial<Database>> {
   const [templates, users, payments, reports, tickets, audit, announcements, plans, platform, metrics] = await Promise.all([
     d.templates.find({ businessId: null }).toArray(),
     usersFor(d),
-    d.payments.find().sort({ at: -1 }).limit(1000).toArray(),
+    d.payments.find(settled).sort({ at: -1 }).limit(1000).toArray(),
     d.reports.find({}, { projection: { quoteId: 0 } }).sort({ at: -1 }).toArray(),
     d.tickets.find().sort({ createdAt: -1 }).toArray(),
     d.audit.find().sort({ at: -1 }).limit(1000).toArray(),
@@ -170,7 +178,7 @@ async function loadAdmin(user: User): Promise<Partial<Database>> {
   return {
     templates: templates.map((t) => toTemplate(withId(t))),
     users,
-    payments: payments.map((x) => withId(x)),
+    payments: payments.map(toPayment),
     reports: reports.map((x) => withId(x)),
     tickets: tickets.map((t) => toTicket(withId(t))),
     audit: audit.map((x) => withId(x)),
@@ -262,6 +270,7 @@ const collections: Partial<Record<CollectionName, Handler>> = {
       const before = await d.templates.findOne({ _id: id });
       if (input.own) {
         const s = await editor(req);
+        if (!before && isBasic(s.business.settings.plan)) throw new HttpError(403, "Saving your own templates is part of Pro. Choose a plan in Settings.");
         const mine: Template = { ...input, tier: "free", featured: false, published: true, uses: before?.uses ?? 0, updatedAt: now() };
         return putOwned("templates", mine, s.business._id);
       }
@@ -343,7 +352,7 @@ const collections: Partial<Record<CollectionName, Handler>> = {
         await limit(`ticket:${s.user.id}`, 10, 86_400, "You have sent many requests today. Add to an open one instead.");
         const first = { id: "1", from: "user" as const, author: s.user.name, text: input.messages[0].text, at: now() };
         const { id: _, ...rest } = input;
-        const doc = { ...rest, userName: s.user.name, userEmail: s.user.email, priority: "normal" as const, status: "open" as const, messages: [first], createdAt: now() };
+        const doc = { ...rest, userName: s.user.name, userEmail: s.user.email, priority: s.business.settings.plan === "business" ? "urgent" as const : "normal" as const, status: "open" as const, messages: [first], createdAt: now() };
         await tickets.insertOne({ _id: id, userId: s.user.id, ...doc });
         return { id, ...doc };
       }
@@ -395,10 +404,15 @@ const collections: Partial<Record<CollectionName, Handler>> = {
       const suspended = input.status === "suspended";
       if (suspended && user.role === "admin") throw new HttpError(403, "Admins cannot be suspended.");
       const member = await d.members.findOne({ _id: id });
+      const business = member?.access === "Owner" ? await d.businesses.findOne({ _id: member.businessId }) : null;
+      const newPlan = input.plan !== before.plan;
+      // Also protects a payment that arrived after the admin opened this screen.
+      if (newPlan && business?.billing && !business.billing.trial)
+        throw new HttpError(409, "This customer pays for their plan. They can change it in Settings, or you can refund their payment. Reload the page to see their plan.");
       await d.users.updateOne({ _id: user._id }, { $set: { suspended } });
       if (suspended) await d.sessions.deleteMany({ userId: user._id });
       if (member?.access === "Owner")
-        await d.businesses.updateOne({ _id: member.businessId }, { $set: { suspended, "settings.plan": input.plan, staffNote: input.note } });
+        await d.businesses.updateOne({ _id: member.businessId }, { $set: { suspended, staffNote: input.note, ...(newPlan && { "settings.plan": input.plan }) }, ...(newPlan && { $unset: { billing: "" } }) });
       else if (member && (input.plan !== before.plan || input.note !== before.note))
         throw new HttpError(409, "Change the plan and note on the owner of this business.");
       const after = (await usersFor(d)).find((u) => u.id === id)!;
@@ -423,6 +437,20 @@ const collections: Partial<Record<CollectionName, Handler>> = {
       }
       await audit(admin, "reports", before, { ...before, status });
       return withId({ ...report, status });
+    },
+  },
+
+  payments: {
+    async save(req, id) {
+      const admin = await requireAdmin(req.headers);
+      await readBody(req, schemas.refundRequest);
+      const { payments } = await getDb();
+      const before = await payments.findOne({ _id: id });
+      if (!before) throw missing();
+      await refundPayment(id);
+      const after = toPayment((await payments.findOne({ _id: id }))!);
+      await audit(admin, "payments", toPayment(before), after);
+      return after;
     },
   },
 
@@ -460,11 +488,11 @@ async function saveSettings(req: Request) {
   const input = await readBody(req, schemas.settings);
   const d = await getDb();
   const { fullName, email, role, notify, plan: _plan, ...shared } = input;
-  const { plan, ...current } = s.business.settings;
+  const { plan: _current, ...current } = s.business.settings;
   if (!isDeepStrictEqual(shared, current)) {
     requireAccess(s, "Owner");
     // The plan changes only through a payment or an admin.
-    await d.businesses.updateOne({ _id: s.business._id }, { $set: { settings: { ...shared, plan } } });
+    await d.businesses.updateOne({ _id: s.business._id }, { $set: Object.fromEntries(Object.entries(shared).map(([k, v]) => [`settings.${k}`, v])) });
   }
   await d.members.updateOne({ _id: s.user.id }, { $set: { jobTitle: role, notify } });
   if (fullName !== s.user.name) await getAuth().api.updateUser({ headers: req.headers, body: { name: fullName } });

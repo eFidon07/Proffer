@@ -22,11 +22,44 @@ export interface Business {
   /** The settings a whole business shares. Personal ones are on the member. */
   settings: Omit<Settings, "fullName" | "email" | "role" | "notify">;
   suspended: boolean;
+  /** Only while a trial or paid time is running. */
+  billing?: StoredBilling;
   country: string;
   /** Written by admins. Never shown to the business. */
   staffNote: string;
   createdAt: string;
 }
+
+export interface StoredBilling {
+  trial: boolean;
+  /** What a month cost when it was last paid. */
+  price: number;
+  /** What was paid for the time between `periodStart` and `paidUntil`. */
+  value: number;
+  /** The newest payment. */
+  reference: string;
+  periodStart: string;
+  paidUntil: string;
+  nextPlan: PlanId | null;
+  /** A card Paystack can charge again, with the email it belongs to. */
+  card: { code: string; email: string; label: string } | null;
+  method: string;
+  /** Failed charges since the last payment, and when to try next. */
+  attempts: number;
+  tryAt: string;
+  /** The `paidUntil` that the owner was already told about. */
+  noticeFor?: string;
+}
+
+/** The id is the Paystack reference. */
+export type StoredPayment = Omit<Payment, "id" | "status"> & {
+  _id: string;
+  businessId: string;
+  kind: "checkout" | "renewal";
+  /** The full price of a month. `amount` is lower when unused time was taken off. */
+  price: number;
+  status: Payment["status"] | "pending" | "abandoned";
+};
 
 export interface Member {
   /** The user's id, so a person belongs to one business. */
@@ -64,6 +97,8 @@ export type StoredQuote = Owned<Quote> & {
   /** The last person to change the content. */
   editedBy: string;
   sentAt?: string;
+  /** The `validUntil` each reminder was sent for, so a new date starts again. */
+  reminded?: { sent?: string; expiry?: string; owner?: string };
   /** Taken down by an admin after a report. */
   removed?: boolean;
   /** Kept with a client's signature, in case it is ever questioned. */
@@ -102,7 +137,7 @@ function connect() {
     notices: db.collection<Stored<Notice> & { userId: string }>("notices"),
     tickets: db.collection<Stored<Ticket> & { userId: string }>("tickets"),
     reports: db.collection<Stored<Report> & { quoteId: string }>("reports"),
-    payments: db.collection<Stored<Payment>>("payments"),
+    payments: db.collection<StoredPayment>("payments"),
     audit: db.collection<Stored<AuditEntry>>("audit"),
     announcements: db.collection<Stored<Announcement>>("announcements"),
     plans: db.collection<Omit<Plan, "id"> & { _id: PlanId }>("plans"),
@@ -116,7 +151,7 @@ function connect() {
 export type Db = ReturnType<typeof connect>;
 
 /** Raise this when `prepare` changes, so it runs again on the next start. */
-const SCHEMA = 1;
+const SCHEMA = 2;
 
 /** Creates indexes and first records. Safe to run twice at once. */
 async function prepare(d: Db) {
@@ -125,6 +160,10 @@ async function prepare(d: Db) {
     d.quotes.createIndex({ businessId: 1, createdAt: -1 }),
     d.quotes.createIndex({ businessId: 1, number: 1 }, { unique: true, partialFilterExpression: { number: { $gt: "" } } }),
     d.quotes.createIndex({ sentAt: 1 }),
+    d.quotes.createIndex({ status: 1, validUntil: 1 }),
+    d.payments.createIndex({ status: 1, at: -1 }),
+    d.payments.createIndex({ businessId: 1 }),
+    d.businesses.createIndex({ "billing.paidUntil": 1 }, { sparse: true }),
     d.members.createIndex({ businessId: 1 }),
     d.invitations.createIndex({ businessId: 1 }),
     d.invitations.createIndex({ email: 1 }),
