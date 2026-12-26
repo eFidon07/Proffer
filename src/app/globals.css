@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@import "@fontsource-variable/dm-sans/index.css";
+@import "@fontsource-variable/libre-baskerville/index.css";
+@import "@fontsource-variable/libre-baskerville/wght-italic.css";
+/* Extra typefaces users can choose for their documents. Browsers only download the ones in use. */
+@import "@fontsource-variable/lora/index.css";
+@import "@fontsource-variable/work-sans/index.css";
+@import "@fontsource-variable/archivo/index.css";
+@import "@fontsource-variable/source-serif-4/index.css";
+
+@theme {
+  /* Work Sans and Source Serif supply the naira sign, which the brand fonts lack. */
+  --font-sans: "DM Sans Variable", "Work Sans Variable", system-ui, sans-serif;
+  --font-serif: "Libre Baskerville Variable", "Source Serif 4 Variable", Georgia, serif;
+
+  /* Ledger green: the ink of account books. Primary brand colour. */
+  --color-brand-50: #eef6f4;
+  --color-brand-100: #d8eae6;
+  --color-brand-200: #b3d5ce;
+  --color-brand-300: #82b8ae;
+  --color-brand-400: #4c958a;
+  --color-brand-500: #25776c;
+  --color-brand-600: #0e5f56;
+  --color-brand-700: #0b4c46;
+  --color-brand-800: #0a3c38;
+  --color-brand-900: #082c2a;
+
+  /* Canary and rose: the second and third copies of a carbonless form. */
+  --color-canary-50: #fef9e3;
+  --color-canary-100: #fcf0bf;
+  --color-canary-200: #f8e38c;
+  --color-canary-300: #f2d04b;
+  --color-canary-700: #7a5800;
+  --color-rose-50: #fdf1f2;
+  --color-rose-100: #fadde1;
+  --color-rose-200: #f4c2c9;
+  --color-rose-700: #9b2f45;
+
+  --color-ink: #14221f;
+  --color-muted: #51635f;
+  --color-line: #dbe4e1;
+  --color-line-strong: #87978f;
+  --color-panel: #f4f8f7;
+
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdeceb;
+  --color-good: #1a6b34;
+  --color-good-soft: #e5f4e9;
+  --color-info: #1f5a94;
+  --color-info-soft: #e7f0fa;
+
+  /* Chart series, checked for colour-blind separation. */
+  --color-series-1: #00856b;
+  --color-series-2: #b87900;
+
+  --shadow-sheet: 0 1px 2px rgb(8 44 42 / 0.1), 0 12px 32px -12px rgb(8 44 42 / 0.25);
+  --shadow-pop: 0 10px 30px -8px rgb(8 44 42 / 0.3);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    position: relative; /* lets dialog backdrops cover the viewport on iOS 26+ */
+    background: var(--color-white);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2 {
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  [role="button"],
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-canary-200);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 14mm 0;
+}
+@page :first {
+  margin-top: 0;
+}
+/* Full-bleed cover page */
+@page cover {
+  margin: 0;
+}
+
+@media print {
+  .no-print,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  .print-sheet {
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+  /* On paper the content sets the height, so a short quotation never gains an empty second page. */
+  .print-sheet article {
+    display: block;
+    min-height: 0 !important;
+  }
+  /* Browsers split block layout across pages far more reliably than flex columns. */
+  .print-flow {
+    display: block !important;
+    padding-bottom: 0 !important; /* the page margin already leaves room */
+  }
+  .print-flow[data-blocks] > * + * {
+    margin-top: var(--gap);
+  }
+  .print-fill {
+    min-height: 281mm; /* just under one printable page */
+  }
+  .print-cover {
+    page: cover;
+    height: 296.5mm !important;
+  }
+  .print-sheet * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .keep-together,
+  .print-sheet tr {
+    break-inside: avoid;
+  }
+  .page-break {
+    break-before: page;
+    border: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+  }
+}

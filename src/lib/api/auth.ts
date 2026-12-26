@@ -1,0 +1,71 @@
+import { request } from "./http";
+import { isDemo } from ".";
+
+/**
+ * Every sign-in related request, in one place.
+ * Tokens come from the links in your emails: /reset-password?token=…, /confirm-email?token=…
+ * and /accept-invitation?token=…
+ */
+
+export interface Invitation {
+  email: string;
+  /** Prefills the name field. Send an empty string if unknown. */
+  name: string;
+  business: string;
+  /** Team role, or null when an admin invited someone to open their own account. */
+  role: "Editor" | "Viewer" | null;
+}
+
+export interface AuthApi {
+  signIn(input: { email: string; password: string; admin: boolean }): Promise<void>;
+  signUp(input: { name: string; business: string; email: string; password: string }): Promise<void>;
+  signOut(): Promise<void>;
+  requestPasswordReset(email: string): Promise<void>;
+  resetPassword(input: { token: string; password: string }): Promise<void>;
+  confirmEmail(token: string): Promise<void>;
+  resendConfirmation(email: string): Promise<void>;
+  getInvitation(token: string): Promise<Invitation>;
+  acceptInvitation(input: { token: string; name: string; password: string }): Promise<void>;
+}
+
+/** The link is wrong, used or expired. Any other failure is worth retrying. */
+export const isBadLink = (e: unknown) => [400, 404, 410].includes((e as { status?: number })?.status ?? 0);
+
+const post = (path: string, body?: unknown) =>
+  request<void>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+const httpAuth: AuthApi = {
+  signIn: ({ admin, ...body }) => post(admin ? "/admin/auth/sign-in" : "/auth/sign-in", body),
+  signUp: (body) => post("/auth/sign-up", body),
+  signOut: () => post("/auth/sign-out"),
+  requestPasswordReset: (email) => post("/auth/forgot-password", { email }),
+  resetPassword: (body) => post("/auth/reset-password", body),
+  confirmEmail: (token) => post("/auth/confirm-email", { token }),
+  resendConfirmation: (email) => post("/auth/resend-confirmation", { email }),
+  getInvitation: (token) => request(`/auth/invitations/${encodeURIComponent(token)}`),
+  acceptInvitation: ({ token, ...body }) => post(`/auth/invitations/${encodeURIComponent(token)}/accept`, body),
+};
+
+/* Demo: any details work, and the token "expired" shows the failed state. */
+const wait = () => new Promise<void>((r) => setTimeout(r, 400));
+const checkToken = async (token: string) => {
+  await wait();
+  if (token === "expired") throw Object.assign(new Error("This link has expired."), { status: 410 });
+};
+
+const demoAuth: AuthApi = {
+  signIn: wait,
+  signUp: wait,
+  signOut: wait,
+  requestPasswordReset: wait,
+  resetPassword: ({ token }) => checkToken(token),
+  confirmEmail: checkToken,
+  resendConfirmation: wait,
+  async getInvitation(token) {
+    await checkToken(token);
+    return { email: "accounts@lumenworks.example", name: "", business: "Lumen Works", role: "Viewer" };
+  },
+  acceptInvitation: ({ token }) => checkToken(token),
+};
+
+export const auth = isDemo ? demoAuth : httpAuth;
