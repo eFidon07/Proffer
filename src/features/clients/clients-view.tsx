@@ -12,7 +12,7 @@ import { formatDate } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import type { Client, CurrencyCode, Quote } from "@/lib/types";
 import { plural } from "@/lib/utils";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { ClientDialog } from "./client-dialog";
 
 /** Adds up accepted work per currency, because amounts in different currencies cannot be summed. */
@@ -27,6 +27,7 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
   const quotes = useData("quotes");
   const remove = useApp((s) => s.remove);
   const { ask, dialog } = useConfirm();
+  const can = useCan();
   const [query, setQuery] = useState("");
   const [viewing, setViewing] = useState(openId);
   const [editing, setEditing] = useState<{ open: boolean; client?: Client }>({ open: false });
@@ -37,7 +38,7 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
 
   return (
     <>
-      <PageHeader title="Clients" description="Save details once and they fill in on every quotation." actions={<Button onClick={() => setEditing({ open: true })}><Plus /> Add client</Button>} />
+      <PageHeader title="Clients" description="Save details once and they fill in on every quotation." actions={can.edit && <Button onClick={() => setEditing({ open: true })}><Plus /> Add client</Button>} />
       <SearchInput label="Search clients" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-4 max-w-sm" />
       {rows.length ? (
         <Table>
@@ -62,7 +63,7 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
           </tbody>
         </Table>
       ) : (
-        <EmptyState title={q ? "No client matches that" : "Add your first client"} body={q ? "Check the spelling, or search by company." : "Their name, address and contact details will fill in on each quotation."} action={!q && <Button onClick={() => setEditing({ open: true })}>Add client</Button>} />
+        <EmptyState title={q ? "No client matches that" : can.edit ? "Add your first client" : "No clients yet"} body={q ? "Check the spelling, or search by company." : !can.edit ? "Clients your team adds appear here." : "Their name, address and contact details will fill in on each quotation."} action={!q && can.edit && <Button onClick={() => setEditing({ open: true })}>Add client</Button>} />
       )}
 
       <Modal
@@ -72,7 +73,7 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
         title={current?.name ?? ""}
         description={current?.company}
         footer={
-          current && (
+          current && can.edit && (
             <>
               <Button
                 variant="danger-quiet"

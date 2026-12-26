@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import type { ClientResponse, PublicQuote, SendInput } from "@/lib/api/types";
 import { isBasic } from "@/lib/features";
 import { totals } from "@/lib/money";
+import { sendProblems } from "@/lib/send-check";
 import { site } from "@/lib/site";
 import type { Activity, ActivityKind, Brand, Quote } from "@/lib/types";
 import { uid } from "@/lib/utils";
@@ -21,6 +22,11 @@ const isLocked = (q: StoredQuote) => q.status === "accepted" || q.status === "de
 
 /** The last day counts everywhere on Earth, so this is a little later than what the screens show. */
 const isExpired = (q: Pick<Quote, "validUntil">) => Date.now() > Date.parse(`${q.validUntil}T23:59:59Z`) + 12 * 3_600_000;
+
+function checkReady(q: StoredQuote) {
+  const [problem] = sendProblems(q);
+  if (problem) throw new HttpError(422, `This quotation is not ready to send. ${problem}`);
+}
 
 /** Leaves out what only the server needs. */
 export function toQuote(q: StoredQuote): Quote {
@@ -138,6 +144,7 @@ export async function saveQuote(s: Session, raw: schemas.QuoteInput): Promise<Qu
 
     if (q.status === "draft" && input.status === "sent") {
       if (q.removed) throw new HttpError(403, "This quotation was removed for breaking the terms of use.");
+      checkReady(next);
       next = markSent(next, s.business.brand);
     }
     if ((input.status === "accepted" || input.status === "declined") && input.status !== q.status) {
@@ -197,6 +204,7 @@ export async function emailQuote(s: Session, id: string, input: SendInput): Prom
     if (x.removed) throw new HttpError(403, "This quotation was removed for breaking the terms of use.");
     if (isLocked(x)) throw new HttpError(409, "The client has already responded. Reload the page to see it.");
     if (isExpired({ validUntil: input.validUntil ?? x.validUntil })) throw new HttpError(422, "Choose a valid until date in the future.");
+    checkReady(x);
   };
   check(q);
   await limit(`email:${s.business._id}`, 100, 86_400, "You have reached today's limit of 100 emails. Share the link instead, or try again tomorrow.");

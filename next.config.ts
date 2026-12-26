@@ -19,8 +19,51 @@ function deploy(): Record<string, string | undefined> {
   return {};
 }
 
+/** The address other than our own that the browser may contact: a separate backend, or the error tracker. */
+function originOf(address = "") {
+  return URL.canParse(address) ? new URL(address).origin : "";
+}
+
+/**
+ * Tells browsers what our pages may load and who may show them. Inline scripts are allowed because Next.js
+ * needs them on pages built in advance: a code that changes on every visit cannot be written into those.
+ * Everything else must come from this site, so injected code has nowhere to load from or send data to.
+ */
+function securityHeaders() {
+  const dev = process.env.NODE_ENV === "development";
+  const live = !!(process.env.NETLIFY || process.env.VERCEL);
+  const backend = originOf(process.env.NEXT_PUBLIC_API_URL);
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${backend}`,
+    `connect-src 'self' ${backend} ${originOf(process.env.NEXT_PUBLIC_SENTRY_DSN)}`,
+    "object-src 'none'",
+    "frame-src 'none'",
+    "frame-ancestors 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    ...(live ? ["upgrade-insecure-requests"] : []),
+  ].map((x) => x.trim().replace(/ +/g, " ")).join("; ");
+  const everywhere = [
+    { key: "X-Content-Type-Options", value: "nosniff" },
+    // Other sites see only our address, never the private link of a quotation.
+    { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+    { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+    ...(live ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+  ];
+  return [
+    { source: "/:path*", headers: everywhere },
+    // API answers are not pages, and images set a stricter policy of their own.
+    { source: "/((?!api/).*)", headers: [{ key: "Content-Security-Policy", value: policy }, { key: "X-Frame-Options", value: "DENY" }] },
+  ];
+}
+
 const nextConfig: NextConfig = {
   env: deploy(),
+  headers: securityHeaders,
+  poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

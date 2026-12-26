@@ -7,15 +7,16 @@ import { toast } from "sonner";
 import { DataGate } from "@/components/shell/data-gate";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { EmptyState } from "@/components/ui/misc";
+import { EmptyState, ReadOnlyState } from "@/components/ui/misc";
 import { PricingFields } from "@/features/editor/content-panel";
+import { CurrencyField } from "@/features/editor/currency-field";
 import { Editor } from "@/features/editor/editor";
 import type { Update } from "@/features/editor/use-editor";
 import { now } from "@/lib/dates";
-import { currencies, statusOf } from "@/lib/money";
+import { statusOf } from "@/lib/money";
 import { activity, duplicateQuote } from "@/lib/quotes";
-import type { CurrencyCode, Party, Quote } from "@/lib/types";
-import { useApp, useData } from "@/stores/app-store";
+import type { Party, Quote } from "@/lib/types";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { SendDialog } from "./send-dialog";
 
 export function QuoteEditorPage({ id }: { id: string }) {
@@ -31,10 +32,13 @@ function QuoteEditor({ id }: { id: string }) {
   const quote = useData("quotes").find((q) => q.id === id);
   const brand = useData("brand");
   const catalogue = useData("catalogue");
+  const can = useCan();
   const [sending, setSending] = useState(false);
   const [renewed, setRenewed] = useState(0);
 
   if (!quote) return <EmptyState title="This quotation no longer exists" body="It may have been deleted." action={<ButtonLink href="/quotes">All quotations</ButtonLink>} />;
+
+  if (!can.edit) return <ReadOnlyState action={<ButtonLink href={`/quotes/${id}`}>View the quotation</ButtonLink>} />;
 
   const status = statusOf(quote);
   if (status === "accepted" || status === "declined")
@@ -91,7 +95,7 @@ function QuoteEditor({ id }: { id: string }) {
           </>
         )}
       />
-      <SendDialog quote={quote} open={sending} onOpenChange={setSending} onRenewed={() => setRenewed((n) => n + 1)} />
+      <SendDialog editing quote={quote} open={sending} onOpenChange={setSending} onRenewed={() => setRenewed((n) => n + 1)} />
     </>
   );
 }
@@ -128,11 +132,7 @@ function DetailsPanel({ draft: d, update }: { draft: Quote; update: Update<Quote
       </div>
       <div className="grid grid-cols-2 gap-3 p-5">
         <Field label="Number"><Input value={d.number} onChange={(e) => update({ number: e.target.value }, "number")} /></Field>
-        <Field label="Currency">
-          <Select value={d.currency} onChange={(e) => update({ currency: e.target.value as CurrencyCode })}>
-            {[...new Set([d.currency, ...platform.currencies])].map((c) => <option key={c} value={c}>{currencies[c]}</option>)}
-          </Select>
-        </Field>
+        <CurrencyField draft={d} update={update as Update} options={platform.currencies} />
         <Field label="Date"><Input type="date" value={d.issueDate} onChange={(e) => e.target.value && update({ issueDate: e.target.value })} /></Field>
         <Field label="Valid until" error={d.validUntil < d.issueDate ? "This is before the quotation date." : undefined}>
           <Input type="date" min={d.issueDate} value={d.validUntil} onChange={(e) => e.target.value && update({ validUntil: e.target.value })} />

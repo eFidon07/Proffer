@@ -110,7 +110,7 @@ export const template = content.extend({
 export const client = party.extend({ id: anyId, note: long, createdAt: time }) satisfies z.ZodType<Client>;
 
 export const catalogueItem = z.object({
-  id: anyId, name: line, description: text(5000), category: line, unit: text(60), price: amount,
+  id: anyId, name: line, description: text(5000), category: line, unit: text(60), price: amount, currency,
 }) satisfies z.ZodType<CatalogueItem>;
 
 const email = z.string().trim().toLowerCase().pipe(z.email("enter a valid email address").max(320));

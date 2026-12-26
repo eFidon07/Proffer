@@ -90,7 +90,8 @@ async function loadApp(s: Session): Promise<Partial<Database>> {
   return {
     quotes: quotes.map(toQuote),
     clients: clients.map((x) => withId(x)),
-    catalogue: catalogue.map((x) => withId(x)),
+    // Items saved before prices had a currency were in the default one.
+    catalogue: catalogue.map((x) => ({ ...withId(x), currency: x.currency ?? s.business.settings.currency })),
     templates: templates.map((t) => toTemplate(withId(t))),
     team,
     notices: notices.map((n) => withId(n)),

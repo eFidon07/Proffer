@@ -18,7 +18,7 @@ import { formatMoney, statusOf, totals } from "@/lib/money";
 import { activity, duplicateQuote, saveAsTemplate } from "@/lib/quotes";
 import type { ActivityKind, Quote } from "@/lib/types";
 import { cn, plural, uid } from "@/lib/utils";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { SendDialog } from "./send-dialog";
 
 const icons: Record<ActivityKind, LucideIcon> = {
@@ -41,7 +41,7 @@ function Detail({ q }: { q: Quote }) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState("");
   const [reply, setReply] = useState("");
-  const canEdit = useData("me").access !== "Viewer";
+  const can = useCan();
   const basic = isBasic(useData("settings").plan);
   const status = statusOf(q);
   const open = status !== "accepted" && status !== "declined";
@@ -66,11 +66,12 @@ function Detail({ q }: { q: Quote }) {
         description={<span className="flex flex-wrap items-center gap-x-3 gap-y-2"><StatusBadge status={status} /> {q.number}{q.client.name && <> for {q.client.name}</>}</span>}
         actions={
           <>
-            {canEdit && open && <ButtonLink variant="secondary" href={`/quotes/${q.id}/edit`}><Pencil /> Edit</ButtonLink>}
-            {canEdit && open && <Button onClick={() => setSending(true)}>{waiting ? <><Bell /> Send reminder</> : <><Send /> Send</>}</Button>}
+            {can.edit && open && <ButtonLink variant="secondary" href={`/quotes/${q.id}/edit`}><Pencil /> Edit</ButtonLink>}
+            {can.edit && open && <Button onClick={() => setSending(true)}>{waiting ? <><Bell /> Send reminder</> : <><Send /> Send</>}</Button>}
             <Menu trigger={<Button variant="secondary" className="px-3" aria-label="More actions"><MoreHorizontal /></Button>}>
               <MenuItem href={`/q/${q.id}?preview=1`} target="_blank"><Eye /> Open client view</MenuItem>
               <MenuItem href={`/q/${q.id}?preview=1&print=1`} target="_blank"><Printer /> Print or save PDF</MenuItem>
+              {can.edit && <>
               <MenuItem onClick={() => void duplicateQuote(q).then((c) => c && router.push(`/quotes/${c.id}/edit`))}><Copy /> Duplicate</MenuItem>
               <MenuItem onClick={() => {
                 if (basic) return void toast.info("Saving templates is part of Pro", { action: { label: "See plans", onClick: () => router.push("/settings?tab=plan") } });
@@ -109,6 +110,7 @@ function Detail({ q }: { q: Quote }) {
               >
                 <Trash2 /> Delete
               </MenuItem>}
+              </>}
             </Menu>
           </>
         }
@@ -145,6 +147,8 @@ function Detail({ q }: { q: Quote }) {
             )}
             {status === "draft" ? (
               <p className="text-sm text-muted">Questions from your client appear here after you send.</p>
+            ) : !can.edit ? (
+              !q.messages.length && <p className="text-sm text-muted">No questions yet.</p>
             ) : (
               <form
                 className="space-y-2"

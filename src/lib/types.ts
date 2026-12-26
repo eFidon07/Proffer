@@ -140,6 +140,8 @@ export interface CatalogueItem {
   category: string;
   unit: string;
   price: number;
+  /** What the price is in. It stays the same when the default currency changes. */
+  currency: CurrencyCode;
 }
 
 export interface Brand {

@@ -11,6 +11,28 @@ export const currencies: Record<CurrencyCode, string> = {
   ZAR: "South African rand (R)",
 };
 
+/** Strongest first, so that the rate people type is a number such as 1,600 and not 0.000625. */
+const strength: CurrencyCode[] = ["GBP", "EUR", "USD", "GHS", "ZAR", "KES", "NGN"];
+/** The two currencies in the order people quote their rate: 1 `one` = `rate` `many`. */
+export const ratePair = (a: CurrencyCode, b: CurrencyCode) => {
+  const [one, many] = strength.indexOf(a) < strength.indexOf(b) ? [a, b] : [b, a];
+  return { one, many };
+};
+
+type Priced = Pick<QuoteContent, "items" | "discount" | "currency">;
+/** Changes every price and any fixed discount. Percentages stay as they are. */
+function reprice<T extends Priced>(q: T, currency: CurrencyCode, price: (n: number) => number) {
+  return {
+    currency,
+    items: q.items.map((i) => ({ ...i, price: price(i.price) })),
+    discount: q.discount.type === "amount" ? { ...q.discount, value: price(q.discount.value) } : q.discount,
+  };
+}
+export const convertPrices = (q: Priced, to: CurrencyCode, rate: number) =>
+  reprice(q, to, (n) => round(ratePair(q.currency, to).one === q.currency ? n * rate : n / rate));
+export const clearPrices = (q: Priced, to: CurrencyCode) => reprice(q, to, () => 0);
+export const hasPrices = (q: Priced) => q.items.some((i) => i.price !== 0) || (q.discount.type === "amount" && q.discount.value > 0);
+
 export function formatMoney(amount: number, currency: CurrencyCode = "NGN", compact = false) {
   return new Intl.NumberFormat("en", {
     style: "currency",

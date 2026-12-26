@@ -230,6 +230,52 @@ test("expired quotations need a new date", async () => {
   ok(await respond(browser(), q, accept(renewed)));
 });
 
+test("a quotation cannot be sent before it is ready", async () => {
+  const call = await signUp("ready@a.example");
+  const send = (q) => call("POST", `/quotes/${q.id}/send`, { to: "ada@client.example", subject: "Quotation", message: "Hello" });
+  const payments = (percent) => ({ id: uid("block"), type: "payment", title: "Payments", hidden: false, milestones: [{ id: uid("ms"), label: "Now", percent }] });
+  const good = await newQuote(call);
+  const unready = [
+    [{ client: { ...good.client, name: "", company: " " } }, /who it is for/],
+    [{ items: [] }, /at least one item/],
+    [{ blocks: good.blocks.filter((b) => b.type !== "items") }, /Items section/],
+    [{ blocks: [...good.blocks, payments(60)] }, /60% now/],
+  ];
+  for (const [extra, reason] of unready) {
+    const q = await newQuote(call, extra);
+    assert.match(is(422, await send(q)).message, reason);
+    assert.match(is(422, await save(call, { ...q, status: "sent" })).message, reason);
+    // Refused quotations do not count towards the 5 a month.
+    ok(await call("DELETE", `/data/quotes/${q.id}`));
+  }
+  // A hidden schedule is not shown to the client, so it does not have to add up.
+  const hidden = await newQuote(call, { blocks: [...good.blocks, { ...payments(60), hidden: true }] });
+  assert.equal(ok(await send(hidden)).status, "sent");
+});
+
+test("catalogue prices keep their currency when the default one changes", async () => {
+  const call = await signUp("money@a.example");
+  const id = uid("ca");
+  ok(await call("PUT", `/data/catalogue/${id}`, { id, name: "Workshop", description: "", category: "", unit: "day", price: 180000, currency: "NGN" }));
+  const { settings } = ok(await call("GET", "/data?scope=app"));
+  ok(await call("PUT", "/data/settings", { ...settings, currency: "USD" }));
+  assert.equal(ok(await call("GET", "/data?scope=app")).catalogue[0].currency, "NGN");
+  // Saved before prices had a currency.
+  await site.db.collection("catalogue").updateOne({ _id: id }, { $unset: { currency: "" } });
+  assert.equal(ok(await call("GET", "/data?scope=app")).catalogue[0].currency, "USD");
+});
+
+test("pages carry security headers, and only public ones may be listed by search engines", async () => {
+  const page = await fetch(site.url);
+  assert.match(page.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.equal(page.headers.get("x-powered-by"), null);
+  assert.match(await page.text(), /og:image/);
+  assert.match((await fetch(`${site.url}/api/files/none`)).headers.get("x-content-type-options"), /nosniff/);
+  assert.match(await (await fetch(`${site.url}/q/${uid("q")}`)).text(), /<meta name="robots" content="noindex/);
+  const map = await (await fetch(`${site.url}/sitemap.xml`)).text();
+  assert.ok(map.includes("/privacy") && !map.includes("/dashboard"));
+});
+
 test("bad input is refused", async () => {
   const call = await signUp("input@a.example");
   const q = await newQuote(call);

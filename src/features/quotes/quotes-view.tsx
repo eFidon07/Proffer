@@ -14,7 +14,7 @@ import { formatMoney, statusOf, totals } from "@/lib/money";
 import { duplicateQuote } from "@/lib/quotes";
 import type { Quote, QuoteStatus } from "@/lib/types";
 import { downloadCsv, plural } from "@/lib/utils";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 
 type Filter = "all" | QuoteStatus | "archived";
 const filters: Filter[] = ["all", "draft", "sent", "viewed", "accepted", "declined", "expired", "archived"];
@@ -29,6 +29,7 @@ export function QuotesView() {
   const { put, remove } = useApp.getState();
   const router = useRouter();
   const { ask, dialog } = useConfirm();
+  const can = useCan();
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<keyof typeof sorts>("updated");
   const [query, setQuery] = useState("");
@@ -82,7 +83,7 @@ export function QuotesView() {
         actions={
           <>
             <Button variant="secondary" onClick={() => exportRows(rows)} disabled={!rows.length}><Download /> Export CSV</Button>
-            <ButtonLink href="/quotes/new"><Plus /> New quotation</ButtonLink>
+            {can.edit && <ButtonLink href="/quotes/new"><Plus /> New quotation</ButtonLink>}
           </>
         }
       />
@@ -102,8 +103,8 @@ export function QuotesView() {
         <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-brand-100 py-1.5 pr-2 pl-4 text-sm">
           <span className="mr-auto font-medium">{chosen.length} selected</span>
           <Button variant="ghost" size="sm" onClick={() => exportRows(chosen)}><Download /> Export</Button>
-          <Button variant="ghost" size="sm" onClick={() => archive(chosen, filter !== "archived")}>{filter === "archived" ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}</Button>
-          <Button variant="danger-quiet" size="sm" onClick={() => del(chosen)}><Trash2 /> Delete</Button>
+          {can.edit && <><Button variant="ghost" size="sm" onClick={() => archive(chosen, filter !== "archived")}>{filter === "archived" ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}</Button>
+          <Button variant="danger-quiet" size="sm" onClick={() => del(chosen)}><Trash2 /> Delete</Button></>}
         </div>
       )}
 
@@ -154,11 +155,13 @@ export function QuotesView() {
                   <Td className="w-10">
                     <Menu trigger={<Button variant="ghost" size="icon" aria-label={`Actions for ${r.number}`}><MoreHorizontal /></Button>}>
                       <MenuItem href={`/quotes/${r.id}`}><Eye /> View</MenuItem>
+                      {can.edit && <>
                       {s !== "accepted" && s !== "declined" && <MenuItem href={`/quotes/${r.id}/edit`}><Pencil /> Edit</MenuItem>}
                       <MenuItem onClick={() => void duplicateQuote(r).then((c) => { if (!c) return; toast.success(`Created ${c.number}`); router.push(`/quotes/${c.id}/edit`); })}><Copy /> Duplicate</MenuItem>
                       <MenuItem onClick={() => archive([r], !r.archived)}>{r.archived ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}</MenuItem>
                       {s !== "accepted" && <MenuSeparator />}
                       {s !== "accepted" && <MenuItem danger onClick={() => del([r])}><Trash2 /> Delete</MenuItem>}
+                      </>}
                     </Menu>
                   </Td>
                 </tr>
@@ -169,7 +172,7 @@ export function QuotesView() {
       ) : q ? (
         <EmptyState title={`Nothing matches “${query}”`} body="Try a client name or a quotation number." action={<Button variant="secondary" onClick={() => setQuery("")}>Clear search</Button>} />
       ) : (
-        <EmptyState title="No quotations here yet" body="Start from a finished template and swap in your own items and prices." action={<ButtonLink href="/quotes/new">New quotation</ButtonLink>} />
+        <EmptyState title="No quotations here yet" body={can.edit ? "Start from a finished template and swap in your own items and prices." : "Quotations your team creates appear here."} action={can.edit && <ButtonLink href="/quotes/new">New quotation</ButtonLink>} />
       )}
       {dialog}
     </>

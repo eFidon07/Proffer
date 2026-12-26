@@ -3,7 +3,8 @@
 import { useApp } from "@/stores/app-store";
 import { dayFromNow, now } from "./dates";
 import { withBrand } from "./design";
-import type { ActivityKind, Client, Party, Quote, QuoteContent, Template } from "./types";
+import { clearPrices } from "./money";
+import type { ActivityKind, Client, CurrencyCode, Party, Quote, QuoteContent, Template } from "./types";
 import { uid } from "./utils";
 
 /** Quotation workflows shared by several screens. They all save through the store. */
@@ -38,13 +39,19 @@ async function create(quote: Quote) {
 
 export const activity = (kind: ActivityKind, text: string) => ({ id: uid("ac"), kind, text, at: now() });
 
+/**
+ * Library templates are priced in naira. In any other currency those numbers would be wrong, so the
+ * quotation starts without prices. A template you saved yourself keeps its own currency.
+ */
+export const losesPrices = (t: Template, currency: CurrencyCode) => !t.own && t.currency !== currency;
+
 export function createQuote(template: Template, opts: { client?: Client; title?: string; useBrand: boolean }) {
   const { data } = useApp.getState();
   const content = copyContent(template);
   const quote: Quote = {
     ...content,
     title: opts.title?.trim() || content.title,
-    currency: data.settings.currency,
+    ...(losesPrices(template, data.settings.currency) && clearPrices(content, data.settings.currency)),
     taxLabel: data.settings.taxLabel,
     taxRate: data.settings.taxRate,
     design: opts.useBrand ? withBrand(content.design, data.brand) : content.design,

@@ -16,7 +16,7 @@ import { isDemo } from "@/lib/api";
 import { auth } from "@/lib/api/auth";
 import { timeAgo } from "@/lib/dates";
 import { cn } from "@/lib/utils";
-import { useApp } from "@/stores/app-store";
+import { useApp, useCan } from "@/stores/app-store";
 
 type Side = "app" | "admin";
 type NavItem = { href: string; label: string; icon: LucideIcon; count?: (d: ReturnType<typeof useApp.getState>["data"]) => number };
@@ -91,14 +91,14 @@ function NavLinks({ side, onNavigate }: { side: Side; onNavigate?: () => void })
 }
 
 function SidebarBody({ side, onNavigate }: { side: Side; onNavigate?: () => void }) {
-  const readOnly = useApp((s) => s.data.me?.access === "Viewer");
+  const can = useCan();
   return (
     <>
       <div className="px-2">
         <Link href={side === "admin" ? "/admin" : "/dashboard"} onClick={onNavigate}><Logo light={side === "admin"} /></Link>
         {side === "admin" && <p className="mt-1 pl-10 text-[13px] text-brand-200">Admin console</p>}
       </div>
-      {side === "app" && !readOnly && (
+      {side === "app" && can.edit && (
         <ButtonLink href="/quotes/new" onClick={onNavigate} className="mt-6 w-full"><Plus /> New quotation</ButtonLink>
       )}
       <div className="mt-5 flex min-h-0 flex-1 flex-col">

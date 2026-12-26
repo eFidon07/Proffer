@@ -12,6 +12,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node --env-file-if-exists=.env.local --test tests/*.test.mjs",
+    "test:browser": "node --env-file-if-exists=.env.local --test tests/browser/*.test.mjs",
     "check-setup": "node --env-file-if-exists=.env.local scripts/check-setup.mjs",
     "backup": "node --env-file-if-exists=.env.local scripts/backup.mjs backup",
     "restore": "node --env-file-if-exists=.env.local scripts/backup.mjs restore",
@@ -52,6 +53,7 @@
     "@types/react-dom": "^19.3.0",
     "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
+    "playwright": "^1.63.0",
     "smtp-server": "^3.23.4",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3"

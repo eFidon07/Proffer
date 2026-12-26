@@ -127,3 +127,12 @@ export const useApp = create<AppState>()((set, get) => {
 
 /** Reads one slice of loaded data. */
 export const useData = <K extends keyof Data>(key: K): Data[K] => useApp((s) => s.data[key]);
+
+/**
+ * What this person may change. The server decides for real. This only keeps buttons that it would refuse
+ * off the screen. Owners may do everything, Editors all daily work, and Viewers only read.
+ */
+export const useCan = () => {
+  const access = useApp((s) => s.data.me?.access);
+  return { edit: access === "Owner" || access === "Editor", manage: access === "Owner" };
+};

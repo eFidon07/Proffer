@@ -4,6 +4,7 @@ import {
   AlignLeft, ArrowDown, ArrowUp, Calculator, CalendarRange, ChevronDown, Copy, Eye, EyeOff, Image as ImageIcon,
   List, MoreHorizontal, PenLine, Plus, SeparatorHorizontal, Trash2, Wallet,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/field";
 import { ImagePicker } from "@/components/ui/misc";
@@ -282,8 +283,16 @@ function ItemsForm({ draft, update, catalogue }: { draft: Draft; update: Update;
         {catalogue.length > 0 && (
           <Menu align="start" trigger={<Button variant="secondary" size="sm">Add from catalogue <ChevronDown /></Button>}>
             {catalogue.map((c) => (
-              <MenuItem key={c.id} onClick={() => add({ name: c.name, description: c.description, unit: c.unit, price: c.price })}>
-                <span>{c.name}<span className="tabular block text-[13px] text-muted">{formatMoney(c.price, draft.currency)} per {c.unit}</span></span>
+              <MenuItem
+                key={c.id}
+                onClick={() => {
+                  // The number would be wrong in another currency, so only the words are copied.
+                  const same = c.currency === draft.currency;
+                  add({ name: c.name, description: c.description, unit: c.unit, price: same ? c.price : 0 });
+                  if (!same) toast.info(`Set a price for ${c.name}`, { description: `Your catalogue has it in ${c.currency}, and this quotation is in ${draft.currency}.` });
+                }}
+              >
+                <span>{c.name}<span className="tabular block text-[13px] text-muted">{formatMoney(c.price, c.currency)} per {c.unit}</span></span>
               </MenuItem>
             ))}
           </Menu>

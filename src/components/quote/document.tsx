@@ -111,7 +111,7 @@ function BrandLines({ brand }: { brand: Brand }) {
 }
 
 function ClientLines({ client }: { client: Party }) {
-  if (!client.name && !client.company) return <div className="opacity-60">No client chosen yet</div>;
+  if (!client.name && !client.company) return <div className="opacity-70">No client chosen yet</div>;
   return (
     <>
       <div className="font-semibold">{client.name || client.company}</div>
@@ -175,11 +175,11 @@ function Letterhead(p: DocumentProps) {
           <Title>{content.title}</Title>
           <div className="mt-5"><Label>Prepared for</Label><ClientLines client={meta.client} /></div>
         </div>
-        <dl className="grid w-48 content-start gap-2.5 @max-xl:w-full @max-xl:grid-cols-3">
+        <div className="grid w-48 content-start gap-2.5 @max-xl:w-full @max-xl:grid-cols-3">
           <div><Label>Quotation</Label>{meta.number}</div>
           <div><Label>Date</Label>{formatDate(meta.issueDate)}</div>
           <div><Label>Valid until</Label>{formatDate(meta.validUntil)}</div>
-        </dl>
+        </div>
       </div>
       <Blocks {...p} />
       <Footer brand={brand} />
@@ -475,19 +475,19 @@ function Items({ content, title, onToggleOption }: DocumentProps & { title: stri
                         className="mt-0.5 size-4 shrink-0 accent-(--accent-ink)"
                       />
                     )}
-                    <div className={cn(!counted && "opacity-75")}>
+                    <div className={cn(!counted && "opacity-85")}>
                       <div className="font-semibold">
                         {i.name || "Untitled item"}
                         {i.optional && <span className="ml-2 font-normal text-(--accent-ink)">{i.selected ? "Optional, included" : "Optional"}</span>}
                       </div>
-                      {d.showItemNotes && i.description && <div className="text-[12.5px] opacity-80">{i.description}</div>}
-                      {d.showQuantity && <div className="tabular hidden text-[12.5px] opacity-80 @max-xl:block">{quantity(i)} at {formatMoney(i.price, currency)}</div>}
+                      {d.showItemNotes && i.description && <div className="text-[12.5px] opacity-85">{i.description}</div>}
+                      {d.showQuantity && <div className="tabular hidden text-[12.5px] opacity-85 @max-xl:block">{quantity(i)} at {formatMoney(i.price, currency)}</div>}
                     </div>
                   </div>
                 </td>
                 {d.showQuantity && <td className={cn(cell, "tabular text-right whitespace-nowrap @max-xl:hidden")}>{quantity(i)}</td>}
                 {d.showQuantity && <td className={cn(cell, "tabular text-right whitespace-nowrap @max-xl:hidden")}>{formatMoney(i.price, currency)}</td>}
-                <td className={cn(cell, "tabular text-right whitespace-nowrap font-semibold", !counted && "font-normal opacity-75")}>{formatMoney(lineTotal(i), currency)}</td>
+                <td className={cn(cell, "tabular text-right whitespace-nowrap font-semibold", !counted && "font-normal opacity-85")}>{formatMoney(lineTotal(i), currency)}</td>
               </tr>
             );
           })}

@@ -4,11 +4,12 @@ import { now, stampFromNow } from "../dates";
 import { uid } from "../utils";
 import { statusOf, totals } from "../money";
 import { describeChange } from "../audit";
+import { sendProblems } from "../send-check";
 import { scopes, type Api } from "./types";
 
 /** A pretend backend kept in localStorage, so the whole UI can be used before integration. */
-const KEY = "proffer-demo-v4";
-const OLD_KEYS = ["proffer-demo-v1", "proffer-demo-v2", "proffer-demo-v3"];
+const KEY = "proffer-demo-v5";
+const OLD_KEYS = ["proffer-demo-v1", "proffer-demo-v2", "proffer-demo-v3", "proffer-demo-v4"];
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
 let memory: Database | null = null;
@@ -60,6 +61,11 @@ function log(db: Database, name: CollectionName | RecordName, before: unknown, a
   if (entry) db.audit.unshift({ id: uid("au"), actor: db.me.name, ...entry, at: now() });
 }
 
+function checkReady(q: Quote) {
+  const [problem] = sendProblems(q);
+  if (problem) throw new Error(problem);
+}
+
 export const mockApi: Api = {
   async load(scope) {
     await wait();
@@ -71,6 +77,7 @@ export const mockApi: Api = {
     const db = read();
     const list = db[collection] as { id: string }[];
     const at = list.findIndex((x) => x.id === item.id);
+    if (collection === "quotes" && (item as Quote).status === "sent" && (list[at] as Quote | undefined)?.status === "draft") checkReady(item as Quote);
     log(db, collection, list[at], item);
     // The demo refunds straight away.
     if (collection === "payments") item = { ...item, status: "refunded" };
@@ -109,6 +116,7 @@ export const mockApi: Api = {
     const db = read();
     const q = db.quotes.find((x) => x.id === id);
     if (!q) throw new Error("This quotation no longer exists.");
+    checkReady(q);
     const first = q.status === "draft" || !!validUntil;
     if (first) q.status = "sent";
     if (validUntil) Object.assign(q, { validUntil, revision: q.revision + 1 });

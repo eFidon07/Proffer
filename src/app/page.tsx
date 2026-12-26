@@ -5,22 +5,23 @@ import { Logo } from "@/components/ui/misc";
 import { Pricing } from "@/features/landing/pricing";
 import { PaperStack } from "@/features/landing/paper-stack";
 import { RebrandDemo } from "@/features/landing/rebrand-demo";
+import { features } from "@/lib/features";
 import { site } from "@/lib/site";
 
 const journey = [
   { icon: Send, title: "You send it", body: "By email, WhatsApp or a link. Your client does not need an account." },
-  { icon: Eye, title: "They open it", body: "You are told straight away, so you know when to follow up." },
+  { icon: Eye, title: "They open it", body: "You get an email straight away, so you know when to follow up." },
   { icon: MessageSquare, title: "They ask or adjust", body: "Questions stay with the quotation. Clients tick optional items and watch the total change." },
-  { icon: Check, title: "They sign", body: "Typed or drawn, on a phone or a laptop. The signed copy is locked for both of you." },
+  { icon: Check, title: "They sign", body: `${features.paidPlans ? "Typed, or drawn on paid plans," : "Typed or drawn,"} on a phone or a laptop. The signed copy is locked for both of you.` },
 ];
 
-const features = [
+const benefits = [
   ["Five layouts, any brand", "Letterhead, banner, side column, ledger and statement. Your content moves between them without rework."],
   ["Drag, hide and reorder", "Add timelines, payment schedules, images and terms, then put them in the order you want."],
-  ["A price list that types for you", "Save the items you quote often and add them in two clicks."],
-  ["Discount, tax and deposits", "Worked out as you type, in naira, cedis, shillings, rand, dollars, pounds or euros."],
-  ["Reminders", "A polite nudge to clients who have not replied, sent for you."],
-  ["Undo everything", "Every change saves by itself and can be stepped back."],
+  ["A catalogue that types for you", "Save the items you quote often and add them in two clicks."],
+  ["Discount, tax and deposits", "Worked out as you type, in naira, cedis, Kenyan shillings, rand, US dollars, pounds or euros."],
+  ["Reminders", features.paidPlans ? "A polite nudge to clients who have not replied. Send it yourself, or let a paid plan do it for you." : "A polite nudge to clients who have not replied, sent for you."],
+  ["Saves and steps back", "Your work saves by itself while you edit, and you can undo as you go."],
 ];
 
 export default function LandingPage() {
@@ -76,7 +77,7 @@ export default function LandingPage() {
         <section id="features" className="mx-auto grid max-w-6xl scroll-mt-6 gap-10 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[20rem_1fr]">
           <h2 className="font-serif text-3xl leading-tight sm:text-4xl">Less time on the document</h2>
           <dl className="border-t-2 border-brand-600">
-            {features.map(([t, b]) => (
+            {benefits.map(([t, b]) => (
               <div key={t} className="grid gap-x-8 gap-y-1 border-b border-line py-5 sm:grid-cols-[15rem_1fr]"><dt className="font-medium">{t}</dt><dd className="text-muted">{b}</dd></div>
             ))}
           </dl>

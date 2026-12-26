@@ -6,6 +6,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { EmptyState, Switch } from "@/components/ui/misc";
 import { PricingFields } from "@/features/editor/content-panel";
+import { CurrencyField } from "@/features/editor/currency-field";
 import { Editor } from "@/features/editor/editor";
 import type { Update } from "@/features/editor/use-editor";
 import { sampleMeta } from "@/features/templates/sample";
@@ -68,7 +69,7 @@ function TemplateEditor({ id }: { id: string }) {
           </div>
           <div className="space-y-4 p-5">
             <Field label="Sample business name" hint="Users see this only when they turn off “Show in my brand”."><Input value={d.sampleBrand.businessName} onChange={(e) => update({ sampleBrand: { ...d.sampleBrand, businessName: e.target.value } }, "sample")} /></Field>
-            <Field label="Sample currency"><Select value={d.currency} onChange={(e) => update({ currency: e.target.value as CurrencyCode })}>{Object.entries(currencies).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+            <CurrencyField label="Sample currency" draft={d} update={update as Update} options={Object.keys(currencies) as CurrencyCode[]} />
             <PricingFields draft={d} update={update as unknown as Update} />
           </div>
         </div>

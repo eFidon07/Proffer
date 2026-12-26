@@ -134,7 +134,8 @@ function EditorSession<T extends Draft>({
         </aside>
 
         <main className={cn("relative flex min-w-0 flex-1 flex-col bg-brand-50", view === "edit" && "max-lg:hidden")}>
-          <div ref={canvas} className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
+          {/* Focusable, so that the arrow keys can scroll it. */}
+          <div ref={canvas} tabIndex={0} role="region" aria-label="Quotation preview" className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
             <div className="mx-auto" style={{ width: zoom === "fit" ? "100%" : SHEET_WIDTH * Number(zoom), maxWidth: zoom === "fit" ? 900 : undefined }}>
               <Sheet
                 content={draft}

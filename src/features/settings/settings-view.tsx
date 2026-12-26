@@ -5,14 +5,14 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, Input, NumberInput, Select } from "@/components/ui/field";
-import { Badge, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
+import { Badge, OwnerOnlyNote, PageHeader, Switch, Table, TabPanel, Tabs, Td, Th } from "@/components/ui/misc";
 import { useConfirm } from "@/components/ui/overlay";
 import { auth } from "@/lib/api/auth";
 import { features, isBasic } from "@/lib/features";
 import { currencies } from "@/lib/money";
 import type { CurrencyCode, Settings, TeamMember } from "@/lib/types";
 import { uid } from "@/lib/utils";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { DataPanel } from "./data-panel";
 import { PlanPanel } from "./plan-panel";
 import { SaveBar } from "./save-bar";
@@ -30,6 +30,7 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
   const saved = useData("settings");
   const platform = useData("platform");
   const { setRecord } = useApp.getState();
+  const can = useCan();
   const [tab, setTab] = useState<Tab>(tabs.find((t) => t.value === initialTab)?.value ?? "profile");
   // Only edited fields are held here, so changes saved elsewhere are never overwritten.
   const [edits, setEdits] = useState<Partial<Settings>>({});
@@ -51,8 +52,10 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
         </TabPanel>
 
         <TabPanel value="defaults">
-          <div className="grid max-w-2xl gap-4 sm:grid-cols-2">
-            <Field label="Currency" className="sm:col-span-2">
+          {!can.manage && <OwnerOnlyNote />}
+          <fieldset disabled={!can.manage} className="grid max-w-2xl gap-4 sm:grid-cols-2">
+            <legend className="sr-only">Quotation defaults</legend>
+            <Field label="Currency" hint="For new quotations and catalogue items. The ones you already have keep their own currency." className="sm:col-span-2">
               <Select value={s.currency} onChange={(e) => set({ currency: e.target.value as CurrencyCode })}>
                 {platform.currencies.map((c) => <option key={c} value={c}>{currencies[c]}</option>)}
               </Select>
@@ -63,7 +66,7 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
             <div />
             <Field label="Number prefix"><Input value={s.numberPrefix} onChange={(e) => set({ numberPrefix: e.target.value })} /></Field>
             <Field label="Next number" hint={`Your next quotation will be ${s.numberPrefix}${s.nextNumber}`}><NumberInput min={1} value={s.nextNumber} onValue={(n) => set({ nextNumber: Math.floor(n) })} /></Field>
-          </div>
+          </fieldset>
         </TabPanel>
 
         <TabPanel value="notifications">
@@ -78,7 +81,7 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
               <Switch key={k} label={label} hint={hint || undefined} checked={s.notify[k]} onChange={(v) => set({ notify: { ...s.notify, [k]: v } })} />
             ))}
           </div>
-          <div className="max-w-2xl">
+          {can.manage && <div className="max-w-2xl">
             <h2 className="mt-9 mb-3 font-serif text-[17px]">Client reminders</h2>
             {isBasic(saved.plan) ? (
               <p className="text-sm text-muted">Emailing clients who have not replied is part of Pro. <button type="button" className="font-medium text-brand-700 underline" onClick={() => setTab("plan")}>See the plans</button></p>
@@ -93,7 +96,7 @@ export function SettingsView({ initialTab, payment }: { initialTab?: string; pay
                 )}
               </>
             )}
-          </div>
+          </div>}
         </TabPanel>
 
         <TabPanel value="team"><TeamPanel /></TabPanel>

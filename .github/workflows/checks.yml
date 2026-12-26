@@ -11,7 +11,7 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +34,12 @@ jobs:
           NEXT_PUBLIC_PAID_PLANS: "1"
       - run: npm test
         env:
+          TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+      # WebKit is the engine inside Safari.
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+        env:
+          BROWSERS: chromium,firefox,webkit
           TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
 
   staging:

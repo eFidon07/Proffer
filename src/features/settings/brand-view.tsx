@@ -7,14 +7,14 @@ import { ColorField, FontField } from "@/components/quote/design-controls";
 import { Sheet } from "@/components/quote/sheet";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { ImagePicker, PageHeader } from "@/components/ui/misc";
+import { ImagePicker, OwnerOnlyNote, PageHeader } from "@/components/ui/misc";
 import { useConfirm } from "@/components/ui/overlay";
 import { sampleMeta } from "@/features/templates/sample";
 import { withBrand } from "@/lib/design";
 import { now } from "@/lib/dates";
 import type { Brand } from "@/lib/types";
 import { plural } from "@/lib/utils";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { SaveBar } from "./save-bar";
 
 export function BrandView() {
@@ -23,6 +23,7 @@ export function BrandView() {
   const quotes = useData("quotes");
   const { put, setRecord } = useApp.getState();
   const { ask, dialog } = useConfirm();
+  const can = useCan();
   // Only edited fields are held here, so changes saved elsewhere are never overwritten.
   const [edits, setEdits] = useState<Partial<Brand>>({});
   const b = { ...saved, ...edits };
@@ -53,7 +54,10 @@ export function BrandView() {
     <>
       <PageHeader title="Brand kit" description="Set this once. Every template, draft and new quotation picks it up. Sent quotations keep the details they were sent with." />
       <div className="grid gap-12 lg:grid-cols-[1fr_23rem]">
-        <div className="min-w-0 space-y-10">
+        <div className="min-w-0">
+          {!can.manage && <OwnerOnlyNote />}
+          <fieldset disabled={!can.manage} className="min-w-0 space-y-10">
+          <legend className="sr-only">Brand kit</legend>
           <Group title="Logo">
             <div className="flex flex-wrap items-center gap-4">
               <div className="grid h-24 w-44 place-items-center border border-dashed border-line-strong p-3">
@@ -94,6 +98,7 @@ export function BrandView() {
             </div>
           </Group>
           <SaveBar dirty={JSON.stringify(b) !== JSON.stringify(saved)} onReset={() => setEdits({})} onSave={() => void save()} />
+          </fieldset>
         </div>
         <aside aria-label="Preview" className="self-start lg:sticky lg:top-24">
           <div className="bg-brand-50 p-5"><Sheet content={{ ...sample, design: withBrand(sample.design, b) }} meta={sampleMeta(sample)} brand={b} /></div>

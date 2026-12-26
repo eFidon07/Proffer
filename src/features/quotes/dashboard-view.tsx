@@ -9,13 +9,14 @@ import { daysUntil, stampFromNow, timeAgoInline } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import type { Quote } from "@/lib/types";
 import { plural } from "@/lib/utils";
-import { useData } from "@/stores/app-store";
+import { useCan, useData } from "@/stores/app-store";
 
 const sum = (qs: Quote[]) => qs.reduce((s, q) => s + totals(q).total, 0);
 
 export function DashboardView() {
   const all = useData("quotes").filter((q) => !q.archived);
   const { currency, fullName } = useData("settings");
+  const can = useCan();
   const m = (n: number, compact = false) => formatMoney(n, currency, compact);
 
   // Money figures use the default currency only, since currencies cannot be added together.
@@ -52,7 +53,7 @@ export function DashboardView() {
       const left = daysUntil(q.validUntil);
       return { id: `e${q.id}`, icon: Clock, href: `/quotes/${q.id}`, text: `${q.title} expires ${left === 0 ? "today" : `in ${plural(left, "day")}`}`, note: `${q.number}, ${formatMoney(totals(q).total, q.currency)}` };
     }),
-    ...all.filter((q) => q.status === "draft").map((q) => ({
+    ...all.filter((q) => can.edit && q.status === "draft").map((q) => ({
       id: `d${q.id}`, icon: PencilLine, href: `/quotes/${q.id}/edit`, text: `Finish ${q.title}`, note: `${q.number}, not sent yet`,
     })),
   ].slice(0, 5);
@@ -61,13 +62,15 @@ export function DashboardView() {
     return (
       <>
         <PageHeader title={`Welcome, ${fullName.split(" ")[0]}`} />
-        <EmptyState title="Create your first quotation" body="Set up your brand once, choose a template, and send something you are proud of." action={<div className="flex gap-2"><ButtonLink variant="secondary" href="/brand">Set up brand kit</ButtonLink><ButtonLink href="/quotes/new">New quotation</ButtonLink></div>} />
+        {can.edit ? (
+          <EmptyState title="Create your first quotation" body="Set up your brand once, choose a template, and send something you are proud of." action={<div className="flex gap-2">{can.manage && <ButtonLink variant="secondary" href="/brand">Set up brand kit</ButtonLink>}<ButtonLink href="/quotes/new">New quotation</ButtonLink></div>} />
+        ) : <EmptyState title="No quotations yet" body="Quotations your team creates appear here." />}
       </>
     );
 
   return (
     <>
-      <PageHeader title={`Welcome back, ${fullName.split(" ")[0]}`} actions={<ButtonLink href="/quotes/new" className="lg:hidden"><Plus /> New quotation</ButtonLink>} />
+      <PageHeader title={`Welcome back, ${fullName.split(" ")[0]}`} actions={can.edit && <ButtonLink href="/quotes/new" className="lg:hidden"><Plus /> New quotation</ButtonLink>} />
 
       <StatRow
         stats={[

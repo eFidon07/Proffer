@@ -42,7 +42,7 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 - [x] **[UI]** Show "Admin console" in the account menu to admins only (`shell.tsx`).
 - [x] **[Backend]** Check the session, the role and the owner on **every** request. Hiding a page is not protection. Confirm that one business cannot read or change another's records by changing an id.
 - [x] **[Backend]** Enforce Owner, Editor and Viewer permissions.
-- [ ] **[UI]** Hide more of what a Viewer or Editor may not do. The server refuses it with a clear message, but some buttons still show.
+- [x] **[UI]** Hide what a Viewer or Editor may not do. The server refuses it as well.
 - [x] **[Backend]** Check the current password before changing it, and sign out other devices.
 - [x] **[Backend]** Confirm a new email address before switching to it.
 - [x] **[Backend]** Protect cookie-based requests against CSRF, and limit repeated sign-in, sign-up and password-reset attempts.
@@ -122,32 +122,35 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Keep images in Cloudflare R2 or Cloudinary, and move them across when the service changes.
 - [x] **[Backend]** Delete old logos and pictures a week after they are replaced (`src/server/files.ts`).
 - [x] **[Backend]** Apply closed sign-ups, email confirmation and maintenance mode.
-- [ ] **[UI]** Decide how prices work in other currencies. Templates and catalogue prices are in naira amounts, and choosing dollars only changes the sign.
-- [ ] **[UI]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.
+- [x] **[UI + Backend]** Make prices safe in other currencies. Each catalogue item keeps its own currency, changing a quotation's currency offers to convert the prices at a rate you type, and naira templates start without prices when you quote in another currency.
+- [x] **[UI + Backend]** Check a quotation before it is sent: a client, at least one item, and payments that add up to 100%.
 - [x] **[Backend]** Follow each user's notification choices.
 - [x] **[Backend]** Email people about quotations that are about to expire.
 - [x] **[Backend]** Write the audit log on the server.
 - [x] **[Backend]** Count template use, and calculate the numbers on the admin overview.
 - [x] **[UI]** Replace "Admin User" with the signed-in admin's name (`audit.ts` and `shell.tsx`).
 - [ ] **[UI + Backend]** Add paging and server-side search before any business reaches about 3,000 quotations. 2,000 load in 0.2 seconds on a fast connection and take 6.7 MB. Netlify stops at 20 MB.
-- [ ] **[UI]** Check every claim on the landing page (`src/app/page.tsx`) against what works at launch.
+- [x] **[UI]** Check every claim on the landing page (`src/app/page.tsx`) against what works. Drawn signatures and automatic reminders are described as paid extras once you sell plans.
+- [ ] **[Business]** Decide how you will keep the "Priority support" promise of the Business plan. Its requests are marked urgent for you, but someone has to answer them first.
 
 ### Quality
 
 - [x] **[Backend]** Test sign-in, privacy between businesses, signing, roles and admin work (`npm test`).
-- [ ] **[UI]** Add browser tests for the main journey: create, edit, send, accept.
-- [ ] **[UI]** Test on real devices: Safari on iPhone, Chrome on Android, and Firefox. Checks so far used Chromium only.
+- [x] **[UI]** Add browser tests for the main journey: create, edit, send, accept (`npm run test:browser`). GitHub runs them in Chromium, Firefox and WebKit, the engine inside Safari.
+- [ ] **[UI]** Test on real devices: Safari on iPhone and Chrome on Android. The browser tests do not replace a real phone.
 - [ ] **[UI]** Print and save a PDF from Safari and Firefox, using a long quotation.
-- [ ] **[UI]** Test with a screen reader, and use the whole editor by keyboard.
-- [ ] **[UI]** Try it on a slow phone connection.
+- [x] **[UI]** Use the whole editor by keyboard, and check 16 screens with an automatic accessibility scan.
+- [ ] **[UI]** Test with a real screen reader, such as VoiceOver on an iPhone.
+- [x] **[UI]** Try it on a slow phone connection. On a simulated slow phone, the pages checked showed their content in about 3 seconds.
 - [x] **[UI + Backend]** Run lint, type check, build and tests automatically on every push.
 - [ ] **[Business]** Optional: in GitHub, protect `main` and `production` so that nothing reaches them until the checks pass.
 
 ### Launch readiness
 
 - [x] **[UI]** Keep demo data out of what live visitors download.
-- [ ] **[UI]** Add a sharing image, `robots.txt` and a sitemap.
-- [ ] **[UI]** Add security headers, including a Content Security Policy.
+- [x] **[UI]** Add a sharing image, `robots.txt` and a sitemap. Client links, the app and the admin console ask search engines not to list them.
+- [x] **[UI]** Add security headers, including a Content Security Policy.
+- [ ] **[UI]** After the first deploy, share the live address in WhatsApp and check that the picture shows.
 - [ ] **[Business]** Add analytics, with cookie consent where the law requires it.
 - [ ] **[Business]** Monitor uptime by watching `/api/health`, and decide who gets the alert.
 - [ ] **[Business]** Decide who answers support requests and reviews reported quotations, and how quickly.

@@ -158,6 +158,14 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
   );
 }
 
+/** Shown on pages that only make sense for people who can make changes. */
+export const ReadOnlyState = ({ action }: { action: ReactNode }) => (
+  <EmptyState title="You can read this, but not change it" body="The owner of your business decides who can create and edit quotations." action={action} />
+);
+
+/** Says why the form below it cannot be changed. */
+export const OwnerOnlyNote = () => <p className="mb-6 max-w-2xl rounded-md bg-panel px-4 py-3 text-sm">Only the owner of your business can change this.</p>;
+
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center px-6 py-24 text-center">

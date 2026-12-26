@@ -1,15 +1,16 @@
 "use client";
 
-import { Copy, Mail, MessageCircle, Send } from "lucide-react";
+import { CircleAlert, Copy, Mail, MessageCircle, Send } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Segmented, Textarea } from "@/components/ui/field";
 import { Modal } from "@/components/ui/overlay";
 import { api } from "@/lib/api";
 import { dayFromNow, formatDate } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import { markSent, shareUrl } from "@/lib/quotes";
+import { sendProblems } from "@/lib/send-check";
 import type { Quote } from "@/lib/types";
 import { useApp, useData } from "@/stores/app-store";
 
@@ -18,7 +19,20 @@ const isReminder = (q: Quote) => ["sent", "viewed"].includes(statusOf(q));
 
 type Channel = "email" | "whatsapp" | "link";
 
-export function SendDialog({ quote, open, onOpenChange, onRenewed }: { quote: Quote; open: boolean; onOpenChange: (o: boolean) => void; onRenewed?: () => void }) {
+/** `editing` means the quotation is already open in the editor behind this window. */
+export function SendDialog({ quote, editing = false, open, onOpenChange, onRenewed }: { quote: Quote; editing?: boolean; open: boolean; onOpenChange: (o: boolean) => void; onRenewed?: () => void }) {
+  const problems = sendProblems(quote);
+  if (problems.length)
+    return (
+      <Modal open={open} onOpenChange={onOpenChange} title="Not ready to send yet" description={`Finish ${quote.number} first, so your client gets everything they need.`}>
+        <ul className="space-y-3 text-sm">
+          {problems.map((p) => <li key={p} className="flex gap-2.5"><CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-danger" />{p}</li>)}
+        </ul>
+        <div className="mt-6 flex justify-end">
+          {editing ? <Button onClick={() => onOpenChange(false)}>Keep editing</Button> : <ButtonLink href={`/quotes/${quote.id}/edit`}>Edit quotation</ButtonLink>}
+        </div>
+      </Modal>
+    );
   return (
     <Modal open={open} onOpenChange={onOpenChange} title={`${isReminder(quote) ? "Remind your client about" : "Send"} ${quote.number}`} description={`${quote.title}, ${formatMoney(totals(quote).total, quote.currency)}`}>
       <SendForm quote={quote} done={() => onOpenChange(false)} onRenewed={onRenewed} />
@@ -63,6 +77,7 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
       setBusy(false);
     }
   }
+  const unpriced = q.items.filter((i) => i.price === 0).length;
   const digits = phone.replace(/\D/g, "");
 
   async function send(how: string, ok: string) {
@@ -97,6 +112,7 @@ function SendForm({ quote: q, done, onRenewed }: { quote: Quote; done: () => voi
           );
       }}
     >
+      {unpriced > 0 && <p role="note" className="rounded-md bg-canary-50 px-3.5 py-3 text-sm">{unpriced === 1 ? "1 item has" : `${unpriced} items have`} no price, so your client sees {formatMoney(0, q.currency)}.</p>}
       <Segmented label="How to send" value={channel} onChange={setChannel} options={options} />
       {expired && (
         <Field label="New valid until date" hint={`This quotation expired on ${formatDate(q.validUntil, "long")}. Your client can accept it again once it has a new date.`}>

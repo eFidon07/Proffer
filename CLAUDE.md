@@ -8,7 +8,7 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 
 - `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`
 - `npm run build` needs `NEXT_PUBLIC_API_URL=/api`, or `DEMO_BUILD=1` for a demo build.
-- Run lint, typecheck and build before calling work finished. After changing `src/server` or `src/app/api`, also run `npm test` on a fresh build. The README says how.
+- Run lint, typecheck and build before calling work finished. After changing `src/server` or `src/app/api`, also run `npm test` on a fresh build. After changing the editor, sending or the client page, run `npm run test:browser`. The README says how.
 
 ## Rules for this project
 
@@ -18,6 +18,10 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Backend calls belong in `src/lib/api/http.ts` and `src/lib/api/auth.ts`, not in components. Keep `mock.ts` working with the same interface.
 - Server code lives in `src/server`; routes only call it. Wrap each one in `route()`, check input with a schema, and include `businessId` from the session in every query.
 - Change quotations only through `change()` in `src/server/quotes.ts`.
+- What stops a quotation being sent is decided only in `src/lib/send-check.ts`, for both screens and server.
+- Show buttons that change something only when `useCan()` allows it.
+- Never show a price in another currency without converting or clearing it (`src/lib/money.ts`).
+- When the browser needs a new outside address, add it to the policy in `next.config.ts`.
 - Calculate totals only with `src/lib/money.ts`.
 - `src/components/quote/document.tsx` draws the editor, thumbnails, client page and print. After changing it, check all five layouts on a phone width and as a PDF.
 - Read `params` and `searchParams` inside `<Suspense>`. Keep `DataGate` in pages, not layouts.

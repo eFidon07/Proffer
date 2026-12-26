@@ -10,7 +10,7 @@ import { Badge, EmptyState, PageHeader, Switch, Tabs } from "@/components/ui/mis
 import { Modal, useConfirm } from "@/components/ui/overlay";
 import { layouts, withBrand } from "@/lib/design";
 import { features } from "@/lib/features";
-import { useApp, useData } from "@/stores/app-store";
+import { useApp, useCan, useData } from "@/stores/app-store";
 import { sampleMeta } from "./sample";
 
 export function TemplatesView() {
@@ -20,6 +20,7 @@ export function TemplatesView() {
   const all = useData("templates").filter((t) => t.published && (t.tier === "free" || plan !== "free" || features.paidPlans));
   const remove = useApp((s) => s.remove);
   const { ask, dialog } = useConfirm();
+  const can = useCan();
   const [tab, setTab] = useState<"library" | "mine">("library");
   const [query, setQuery] = useState("");
   const [industry, setIndustry] = useState("");
@@ -72,9 +73,9 @@ export function TemplatesView() {
           ))}
         </ul>
       ) : tab === "mine" && !q ? (
-        <EmptyState title="Save your best quotation as a template" body="Open any quotation, choose More actions, then Save as template. It will appear here." action={<ButtonLink href="/quotes">Go to quotations</ButtonLink>} />
+        <EmptyState title={can.edit ? "Save your best quotation as a template" : "No saved templates yet"} body={can.edit ? "Open any quotation, choose More actions, then Save as template. It will appear here." : "Templates your team saves appear here."} action={<ButtonLink href="/quotes">Go to quotations</ButtonLink>} />
       ) : (
-        <EmptyState title="No template matches that" body="Try a different word, or start from a blank quotation." action={<ButtonLink href="/quotes/new?template=tpl_blank">Start blank</ButtonLink>} />
+        <EmptyState title="No template matches that" body={can.edit ? "Try a different word, or start from a blank quotation." : "Try a different word."} action={can.edit && <ButtonLink href="/quotes/new?template=tpl_blank">Start blank</ButtonLink>} />
       )}
 
       <Modal
@@ -84,7 +85,7 @@ export function TemplatesView() {
         title={current?.name ?? ""}
         description={current && `${layouts[current.design.layout].label} layout. ${current.description}`}
         footer={
-          current && (
+          current && can.edit && (
             <>
               {current.own && (
                 <Button variant="danger-quiet" className="mr-auto" onClick={() => ask({
@@ -92,7 +93,7 @@ export function TemplatesView() {
                   run: () => { setOpenId(""); void remove("templates", current.id).then((ok) => ok && toast.success("Template deleted")); },
                 })}><Trash2 /> Delete</Button>
               )}
-              {current.tier === "pro" && plan === "free" ? (
+              {current.tier === "pro" && plan === "free" ? can.manage && (
                 <ButtonLink href="/settings?tab=plan" onClick={() => setOpenId("")}><Lock /> Upgrade to use</ButtonLink>
               ) : (
                 <ButtonLink href={`/quotes/new?template=${current.id}`} onClick={() => setOpenId("")}>Use this template</ButtonLink>

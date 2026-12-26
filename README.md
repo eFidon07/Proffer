@@ -23,6 +23,7 @@ The first request creates the indexes, the starter templates, the plans and the 
 | Command | What it does |
 | --- | --- |
 | `npm run build` then `npm start` | Production build. Needs `NEXT_PUBLIC_API_URL`, or `DEMO_BUILD=1` to build a demo on purpose |
+| `npm run test:browser` | Goes through the main journey in a real browser. See [Tests](#tests) |
 | `npm test` | Runs the built site against a test database. See [Tests](#tests) |
 | `npm run check-setup` | Tries every setting and says what is missing or wrong |
 | `npm run backup` | Saves the database to a file in `backups/`. See [Backups](#backups) |
@@ -91,6 +92,8 @@ Green is the ink of account books. Canary and rose are the second and third shee
 - Optional items that the client can tick, with a live total
 - Templates by industry, previewed in the user's own brand, plus "Save as template"
 - Brand kit, with an offer to update existing drafts
+- A check before sending: a client, at least one item, and payments that add up to 100%
+- Prices keep their currency. Changing it on a quotation offers to convert them
 - Send by email, WhatsApp or link; renew expired quotations; conversation and activity for each quotation
 - Clients, catalogue, team, notifications, help and support requests
 
@@ -137,7 +140,7 @@ netlify.toml               Build settings for the live site
 vercel.json                Settings for staging
 scripts/                   check-setup, make-admin, and backup and restore
 .github/workflows/         The checks that run on every push
-tests/                     Backend tests
+tests/                     Backend tests, and browser tests in tests/browser
 ```
 
 ## How quotations stay trustworthy
@@ -297,6 +300,8 @@ NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://lo
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 ```
 
+`npm run test:browser` uses the same build and database, and goes through the main journey in a real browser: create, edit, send, accept, and what a Viewer sees. It also fails if the Content Security Policy blocks something. Run `npx playwright install chromium` once first. Set `BROWSERS=chromium,firefox,webkit` to test all three, as GitHub does.
+
 ## Branches and releases
 
 | Branch | What happens on a push | Site |
@@ -352,6 +357,8 @@ Limits the code already works within: 60 seconds for a request, 30 for a schedul
 - **Read `params` and `searchParams` inside `<Suspense>`.** Cache Components requires it. The existing pages show the pattern.
 - **Keep `DataGate` in the page, not the layout.** In a layout it hides pages from Next.js's instant-navigation checks, which then report errors in development.
 - **Pages stay mounted when you leave them.** Next.js hides recent pages instead of removing them, so form state survives. Reset it in the submit handler where a fresh form is expected. The editor is the exception: it starts afresh on each visit, so it cannot save an old copy.
+- **Security headers are set in `next.config.ts`.** A new outside service that the browser contacts must be added to the policy there, or the browser blocks it.
+- **Search engines** may list only the pages in `src/app/sitemap.ts`. Give any other page `robots: { index: false }`.
 - **No `Date.now()` or random values while prerendering.** Demo data is created only in the browser for this reason.
 
 ## Extending it
@@ -366,5 +373,6 @@ Limits the code already works within: 60 seconds for a request, 30 for a schedul
 - `?preview=1` stops a visit from counting as a client view. The app's own preview links use it.
 - Everything loads in one request, which suits hundreds of quotations. Add paging before a business has thousands.
 - One tax rate and one discount apply to the whole quotation.
-- Changing the currency relabels prices. It does not convert them.
+- Exchange rates are typed by hand. Nothing looks them up.
+- The Content Security Policy allows inline scripts, because pages built in advance need them.
 - The interface has a light theme only.

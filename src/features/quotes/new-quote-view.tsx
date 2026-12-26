@@ -4,22 +4,24 @@ import { Check, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Sheet } from "@/components/quote/sheet";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/field";
-import { PageHeader, Switch } from "@/components/ui/misc";
+import { PageHeader, ReadOnlyState, Switch } from "@/components/ui/misc";
 import { ClientDialog } from "@/features/clients/client-dialog";
 import { sampleMeta } from "@/features/templates/sample";
 import { withBrand } from "@/lib/design";
-import { createQuote } from "@/lib/quotes";
+import { currencies, hasPrices } from "@/lib/money";
+import { createQuote, losesPrices } from "@/lib/quotes";
 import { cn } from "@/lib/utils";
-import { useData } from "@/stores/app-store";
+import { useCan, useData } from "@/stores/app-store";
 
 export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: string; clientId?: string }) {
   const router = useRouter();
   const templates = useData("templates").filter((t) => t.published);
   const clients = useData("clients");
   const brand = useData("brand");
-  const plan = useData("settings").plan;
+  const { plan, currency } = useData("settings");
+  const can = useCan();
   const usable = templates.filter((t) => t.tier === "free" || plan !== "free");
   const [tpl, setTpl] = useState(templateId);
   const [client, setClient] = useState(clientId);
@@ -28,6 +30,8 @@ export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: 
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
   const chosen = usable.find((t) => t.id === tpl) ?? usable.find((t) => t.id === "tpl_blank") ?? usable[0];
+
+  if (!can.edit) return <ReadOnlyState action={<ButtonLink href="/quotes">All quotations</ButtonLink>} />;
 
   return (
     <>
@@ -57,6 +61,11 @@ export function NewQuoteView({ templateId = "", clientId = "" }: { templateId?: 
           <Switch label="Use my brand" hint="Your colour, typefaces and logo" checked={useBrand} onChange={setUseBrand} />
           <Button type="submit" size="lg" className="w-full" disabled={busy}>{busy ? "Creating" : "Create quotation"}</Button>
           <p className="text-[13px] text-muted">Starting from “{chosen.name}”.</p>
+          {losesPrices(chosen, currency) && hasPrices(chosen) && (
+            <p role="note" className="rounded-md bg-canary-50 px-3.5 py-3 text-[13px]">
+              You quote in {currencies[currency]}, and this template is priced in {currencies[chosen.currency]}. Its items are copied without prices, so you can add your own.
+            </p>
+          )}
         </form>
 
         <fieldset className="min-w-0">
