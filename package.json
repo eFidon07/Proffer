@@ -14,6 +14,7 @@
     "test": "node --env-file-if-exists=.env.local --test tests/*.test.mjs",
     "test:browser": "node --env-file-if-exists=.env.local --test tests/browser/*.test.mjs",
     "check-setup": "node --env-file-if-exists=.env.local scripts/check-setup.mjs",
+    "check-live": "node --env-file-if-exists=.env.local scripts/check-live.mjs",
     "backup": "node --env-file-if-exists=.env.local scripts/backup.mjs backup",
     "restore": "node --env-file-if-exists=.env.local scripts/backup.mjs restore",
     "make-admin": "node --env-file-if-exists=.env.local scripts/make-admin.mjs"

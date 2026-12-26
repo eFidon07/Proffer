@@ -50,6 +50,7 @@ export const httpApi: Api = {
       return new Promise(() => undefined);
     }
   },
+  olderQuotes: (after) => request(`/quotes?after=${id(after)}`),
   // PUT creates or replaces, because the UI generates ids for new records.
   save: (collection, item) => send("PUT", `/data/${collection}/${id(item.id)}`, item),
   remove: (collection, itemId) => send("DELETE", `/data/${collection}/${id(itemId)}`),

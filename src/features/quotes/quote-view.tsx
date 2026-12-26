@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { Sheet } from "@/components/quote/sheet";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { EmptyState, PageHeader, Section, StatusBadge } from "@/components/ui/misc";
+import { PageHeader, Section, StatusBadge } from "@/components/ui/misc";
 import { Menu, MenuItem, MenuSeparator, Modal, useConfirm } from "@/components/ui/overlay";
 import { daysUntil, formatDate, formatDateTime, now } from "@/lib/dates";
 import { isBasic } from "@/lib/features";
@@ -19,6 +19,7 @@ import { activity, duplicateQuote, saveAsTemplate } from "@/lib/quotes";
 import type { ActivityKind, Quote } from "@/lib/types";
 import { cn, plural, uid } from "@/lib/utils";
 import { useApp, useCan, useData } from "@/stores/app-store";
+import { MissingQuote } from "./missing-quote";
 import { SendDialog } from "./send-dialog";
 
 const icons: Record<ActivityKind, LucideIcon> = {
@@ -27,7 +28,7 @@ const icons: Record<ActivityKind, LucideIcon> = {
 
 export function QuoteView({ id }: { id: string }) {
   const q = useData("quotes").find((x) => x.id === id);
-  if (!q) return <EmptyState title="This quotation no longer exists" body="It may have been deleted." action={<ButtonLink href="/quotes">All quotations</ButtonLink>} />;
+  if (!q) return <MissingQuote />;
   return <Detail q={q} />;
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { ObjectId } from "mongodb";
-import type { ClientResponse, PublicQuote, SendInput } from "@/lib/api/types";
+import type { ClientResponse, PublicQuote, QuotesPart, SendInput } from "@/lib/api/types";
 import { isBasic } from "@/lib/features";
 import { totals } from "@/lib/money";
 import { sendProblems } from "@/lib/send-check";
@@ -35,6 +35,29 @@ export function toQuote(q: StoredQuote): Quote {
 }
 
 /* ---------- The business's side ---------- */
+
+/** Stops a part at whichever comes first. Netlify refuses answers over 20 MB. */
+const PART = { quotes: 500, bytes: 6_000_000 };
+
+/** The most recently changed quotations, or the ones after `after`. */
+export async function quotesPart(businessId: string, after?: string | null): Promise<QuotesPart> {
+  const { quotes } = await getDb();
+  const [updatedAt, _id] = after?.split("~") ?? [];
+  if (after && (!updatedAt || !_id)) throw new HttpError(400, "Reload the page and try again.");
+  const cursor = quotes
+    .find({ businessId, ...(after && { $or: [{ updatedAt: { $lt: updatedAt } }, { updatedAt, _id: { $lt: _id } }] }) })
+    .sort({ updatedAt: -1, _id: -1 });
+  const part: Quote[] = [];
+  let bytes = 0;
+  for await (const q of cursor.batchSize(200)) {
+    const last = part.at(-1);
+    if (last && (part.length === PART.quotes || bytes > PART.bytes)) return { quotes: part, older: `${last.updatedAt}~${last.id}` };
+    const quote = toQuote(q);
+    part.push(quote);
+    bytes += JSON.stringify(quote).length;
+  }
+  return { quotes: part, older: null };
+}
 
 /** Applies a change to the newest copy, and starts again if someone else wrote in between. */
 export async function change(id: string, businessId: string | null, edit: (q: StoredQuote) => StoredQuote | Promise<StoredQuote>) {

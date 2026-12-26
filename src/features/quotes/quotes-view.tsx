@@ -9,6 +9,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { SearchInput, Select } from "@/components/ui/field";
 import { EmptyState, PageHeader, StatusBadge, Table, Tabs, Td, Th, statusLabel } from "@/components/ui/misc";
 import { Menu, MenuItem, MenuSeparator, useConfirm } from "@/components/ui/overlay";
+import { OlderQuotes, useParts } from "@/components/ui/paging";
 import { formatDate, timeAgoInline } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import { duplicateQuote } from "@/lib/quotes";
@@ -41,6 +42,7 @@ export function QuotesView() {
     .filter((x) => inFilter(x, filter))
     .filter((x) => !q || [x.title, x.number, x.client.name, x.client.company].some((s) => s.toLowerCase().includes(q)))
     .sort(sorts[sort].by);
+  const { visible, more } = useParts(rows, `${filter} ${sort} ${q}`);
   const chosen = rows.filter((r) => picked.includes(r.id));
 
   const exportRows = (list: Quote[]) => {
@@ -87,6 +89,7 @@ export function QuotesView() {
           </>
         }
       />
+      <OlderQuotes />
       <Tabs
         value={filter}
         onChange={(f) => { setFilter(f); setPicked([]); }}
@@ -117,8 +120,8 @@ export function QuotesView() {
                   type="checkbox"
                   aria-label="Select all"
                   className="size-4 align-middle accent-brand-600"
-                  checked={chosen.length === rows.length}
-                  onChange={(e) => setPicked(e.target.checked ? rows.map((r) => r.id) : [])}
+                  checked={chosen.length >= visible.length}
+                  onChange={(e) => setPicked(e.target.checked ? visible.map((r) => r.id) : [])}
                 />
               </Th>
               <Th>Quotation</Th>
@@ -130,7 +133,7 @@ export function QuotesView() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {visible.map((r) => {
               const s = statusOf(r);
               return (
                 <tr key={r.id} className="hover:bg-panel">
@@ -174,6 +177,7 @@ export function QuotesView() {
       ) : (
         <EmptyState title="No quotations here yet" body={can.edit ? "Start from a finished template and swap in your own items and prices." : "Quotations your team creates appear here."} action={can.edit && <ButtonLink href="/quotes/new">New quotation</ButtonLink>} />
       )}
+      {more}
       {dialog}
     </>
   );

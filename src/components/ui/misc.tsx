@@ -82,7 +82,7 @@ export function Tabs<T extends string>({
             className="flex h-11 shrink-0 items-center gap-1.5 text-sm font-medium text-muted hover:text-ink focus-visible:-outline-offset-2 data-active:text-ink"
           >
             {t.label}
-            {t.count !== undefined && <span className="tabular text-[13px] font-normal text-muted">{t.count}</span>}
+            {t.count !== undefined && <span className="tabular text-[13px] font-normal text-muted">{t.count.toLocaleString("en")}</span>}
           </BaseTabs.Tab>
         ))}
         <BaseTabs.Indicator className="absolute bottom-0 left-0 h-0.5 w-(--active-tab-width) translate-x-(--active-tab-left) bg-brand-600 transition-[translate,width] duration-150" />

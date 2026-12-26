@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import playwright from "playwright";
-import { mailTo, ok, signUp, site, start, stop, tokenIn, uid } from "../helpers.mjs";
+import { mailTo, manyQuotes, newQuote, ok, signUp, site, start, stop, tokenIn, uid } from "../helpers.mjs";
 
 const names = (process.env.BROWSERS || "chromium").split(",");
 before(() => start("proffer_test_browser", 3417));
@@ -139,6 +139,31 @@ for (const [n, name] of names.entries()) {
         await v.goto(path);
         await v.getByText("You can read this, but not change it").waitFor();
       }
+    });
+
+    await t.test("a business with over a thousand quotations can search and open all of them", async () => {
+      const busy = `busy-${name}@acme.example`;
+      const call = await signUp(busy);
+      const copies = await manyQuotes(await newQuote(call), 1100);
+      const b = await open();
+      await signIn(b, busy);
+      // The oldest one is in the last part, so opening it directly has to wait for it.
+      await b.goto(`/quotes/${copies.at(-1)._id}`);
+      await b.getByRole("heading", { name: "Old job 1100" }).first().waitFor();
+      await b.goto("/quotes");
+      await b.getByRole("tab", { name: "All 1,101" }).waitFor();
+      const rows = seen(b.locator("tbody tr"));
+      assert.equal(await rows.count(), 50);
+      await b.getByRole("button", { name: "Show 50 more" }).click();
+      assert.equal(await rows.count(), 100);
+      await seen(b.getByLabel("Search by title, number or client")).fill("Old job 1099");
+      await b.getByRole("link", { name: "Old job 1099" }).waitFor();
+      assert.equal(await rows.count(), 1);
+      // Coming back to the tab refreshes only the newest part. The rest must stay.
+      await b.waitForTimeout(2100);
+      await Promise.all([b.waitForResponse("**/api/data?scope=app"), b.evaluate(() => window.dispatchEvent(new Event("focus")))]);
+      await b.waitForTimeout(300);
+      await b.getByRole("tab", { name: "All 1,101" }).waitFor();
     });
 
     assert.deepEqual(problems, []);

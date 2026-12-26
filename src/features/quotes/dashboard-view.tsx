@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Bars } from "@/components/charts/bars";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageHeader, Section, StatRow, StatusBadge, Table, Td, Th } from "@/components/ui/misc";
+import { OlderQuotes } from "@/components/ui/paging";
 import { daysUntil, stampFromNow, timeAgoInline } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import type { Quote } from "@/lib/types";
@@ -72,6 +73,7 @@ export function DashboardView() {
     <>
       <PageHeader title={`Welcome back, ${fullName.split(" ")[0]}`} actions={can.edit && <ButtonLink href="/quotes/new" className="lg:hidden"><Plus /> New quotation</ButtonLink>} />
 
+      <OlderQuotes />
       <StatRow
         stats={[
           { label: "Waiting for a reply", value: m(sum(waiting), true), note: plural(waiting.length, "quotation") },

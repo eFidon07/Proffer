@@ -143,6 +143,16 @@ export async function newQuote(call, extra) {
   const { templates } = ok(await call("GET", "/data?scope=app"));
   return ok(await save(call, draft(templates.find((t) => t.id === "tpl_web"), extra)));
 }
+/** Copies `q` straight into the database, each one minute older than the last. */
+export async function manyQuotes(q, count) {
+  const { _id: _, ...rest } = await site.db.collection("quotes").findOne({ _id: q.id });
+  const copies = Array.from({ length: count }, (_, i) => {
+    const at = new Date(Date.parse(q.updatedAt) - (i + 1) * 60_000).toISOString();
+    return { ...rest, _id: uid("q"), number: `Old-${i + 1}`, title: `Old job ${i + 1}`, createdAt: at, updatedAt: at };
+  });
+  await site.db.collection("quotes").insertMany(copies);
+  return copies;
+}
 export async function sentQuote(call, extra) {
   const q = await newQuote(call, extra);
   return ok(await save(call, { ...q, status: "sent" }));

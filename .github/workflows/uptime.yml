@@ -1,0 +1,18 @@
+# Opens /api/health on the live site every half hour. When it fails, GitHub emails the person who last changed this
+# schedule. It does nothing until the repository variable SITE_URL is set, such as https://your-site.com.
+name: Uptime
+on:
+  schedule:
+    - cron: "11,41 * * * *"
+  workflow_dispatch:
+permissions: {}
+jobs:
+  health:
+    if: vars.SITE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # A minute of trouble is not worth an email, so it tries for about three.
+      - run: curl --fail --silent --show-error --max-time 30 --retry 5 --retry-delay 30 --retry-all-errors "$SITE_URL/api/health"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}

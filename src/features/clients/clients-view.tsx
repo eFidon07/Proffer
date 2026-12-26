@@ -8,6 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/field";
 import { Avatar, EmptyState, PageHeader, StatusBadge, Table, Td, Th } from "@/components/ui/misc";
 import { Modal, useConfirm } from "@/components/ui/overlay";
+import { OlderQuotes, useParts } from "@/components/ui/paging";
 import { formatDate } from "@/lib/dates";
 import { formatMoney, statusOf, totals } from "@/lib/money";
 import type { Client, CurrencyCode, Quote } from "@/lib/types";
@@ -33,19 +34,27 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
   const [editing, setEditing] = useState<{ open: boolean; client?: Client }>({ open: false });
   const q = query.trim().toLowerCase();
   const rows = clients.filter((c) => !q || [c.name, c.company, c.email].some((s) => s.toLowerCase().includes(q)));
+  const { visible, more } = useParts(rows, q);
+  const byClient = new Map<string, Quote[]>();
+  for (const x of quotes) {
+    const list = byClient.get(x.clientId);
+    if (list) list.push(x);
+    else byClient.set(x.clientId, [x]);
+  }
   const current = clients.find((c) => c.id === viewing);
   const theirs = quotes.filter((x) => x.clientId === viewing);
 
   return (
     <>
       <PageHeader title="Clients" description="Save details once and they fill in on every quotation." actions={can.edit && <Button onClick={() => setEditing({ open: true })}><Plus /> Add client</Button>} />
+      <OlderQuotes />
       <SearchInput label="Search clients" value={query} onChange={(e) => setQuery(e.target.value)} className="mb-4 max-w-sm" />
       {rows.length ? (
         <Table>
           <thead><tr><Th>Client</Th><Th className="hidden md:table-cell">Email</Th><Th className="text-right">Quotations</Th><Th className="hidden text-right sm:table-cell">Won</Th></tr></thead>
           <tbody>
-            {rows.map((c) => {
-              const list = quotes.filter((x) => x.clientId === c.id);
+            {visible.map((c) => {
+              const list = byClient.get(c.id) ?? [];
               return (
                 <tr key={c.id} className="hover:bg-panel">
                   <Td>
@@ -66,6 +75,7 @@ export function ClientsView({ openId = "" }: { openId?: string }) {
         <EmptyState title={q ? "No client matches that" : can.edit ? "Add your first client" : "No clients yet"} body={q ? "Check the spelling, or search by company." : !can.edit ? "Clients your team adds appear here." : "Their name, address and contact details will fill in on each quotation."} action={!q && can.edit && <Button onClick={() => setEditing({ open: true })}>Add client</Button>} />
       )}
 
+      {more}
       <Modal
         side
         open={!!current}

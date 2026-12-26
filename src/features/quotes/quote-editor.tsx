@@ -17,6 +17,7 @@ import { statusOf } from "@/lib/money";
 import { activity, duplicateQuote } from "@/lib/quotes";
 import type { Party, Quote } from "@/lib/types";
 import { useApp, useCan, useData } from "@/stores/app-store";
+import { MissingQuote } from "./missing-quote";
 import { SendDialog } from "./send-dialog";
 
 export function QuoteEditorPage({ id }: { id: string }) {
@@ -36,7 +37,7 @@ function QuoteEditor({ id }: { id: string }) {
   const [sending, setSending] = useState(false);
   const [renewed, setRenewed] = useState(0);
 
-  if (!quote) return <EmptyState title="This quotation no longer exists" body="It may have been deleted." action={<ButtonLink href="/quotes">All quotations</ButtonLink>} />;
+  if (!quote) return <MissingQuote />;
 
   if (!can.edit) return <ReadOnlyState action={<ButtonLink href={`/quotes/${id}`}>View the quotation</ButtonLink>} />;
 

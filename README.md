@@ -26,6 +26,7 @@ The first request creates the indexes, the starter templates, the plans and the 
 | `npm run test:browser` | Goes through the main journey in a real browser. See [Tests](#tests) |
 | `npm test` | Runs the built site against a test database. See [Tests](#tests) |
 | `npm run check-setup` | Tries every setting and says what is missing or wrong |
+| `npm run check-live -- https://your-site.com` | Looks at the live site from outside and lists what is not ready |
 | `npm run backup` | Saves the database to a file in `backups/`. See [Backups](#backups) |
 | `npm run restore -- file` | Puts such a file into an empty database |
 | `npm run make-admin -- email` | Gives an account admin rights. Add `--remove` before the email to take them away |
@@ -138,8 +139,8 @@ src/
 netlify/functions/daily.mts   Starts the daily job
 netlify.toml               Build settings for the live site
 vercel.json                Settings for staging
-scripts/                   check-setup, make-admin, and backup and restore
-.github/workflows/         The checks that run on every push
+scripts/                   check-setup, check-live, make-admin, and backup and restore
+.github/workflows/         The checks that run on every push, and the uptime check
 tests/                     Backend tests, and browser tests in tests/browser
 ```
 
@@ -154,6 +155,10 @@ tests/                     Backend tests, and browser tests in tests/browser
 ## How saving works
 
 Every change goes through `src/stores/app-store.ts`. It shows on screen at once, then saves. Changes to the same record are sent one after another, so a slow save cannot overwrite a newer one. If a save fails, only that record goes back. The editor also saves when the tab is hidden or closed, and the browser asks before closing while something is unsaved.
+
+## How quotations load
+
+`/api/data` brings the 500 quotations changed most recently, or fewer if they are large (about 6 MB). The store then fetches older ones from `/api/quotes`, part by part, until it has them all. Totals, search and export work on the whole set, so `OlderQuotes` tells people while some are still missing. Use `MissingQuote` when a quotation is not in the store, because it may still be on its way.
 
 ## How the backend works
 
@@ -247,7 +252,7 @@ To add another service, write its `put`, `get` and `remove` in `src/server/stora
 - **Clients** should ask the business that sent the quotation. The business can delete the client and any quotation that was not accepted.
 - **New data?** If you add a collection that holds anything about people, add it to both halves of `src/server/privacy.ts`, and to the Privacy Policy.
 
-**Terms and Privacy Policy:** company details come from `legal` in `src/lib/site.ts`, and three more gaps in [brackets] are in `src/app/privacy/page.tsx`. When the wording changes, change `legal.updated` too. Each new account stores the version it agreed to.
+**Terms and Privacy Policy:** company details come from `legal` in `src/lib/site.ts`, where empty values show in [brackets]. When the wording changes, change `legal.updated` too. Each new account stores the version it agreed to.
 
 ## Error tracking
 
@@ -283,6 +288,8 @@ Set `RESEND_API_KEY` and email works. Until `MAIL_FROM` is set, Resend's test ad
 
 Resend's free plan sends 100 emails a day and 3,000 a month **for the whole site**. The app lets one business send 100 quotations a day, so move to a paid plan as you grow.
 
+**To stay out of spam:** where you bought the domain, also add a TXT record named `_dmarc` with the value `v=DMARC1; p=none;`. It tells Gmail and Outlook that you have a rule for emails sent in your name. `npm run check-live` looks for it.
+
 To use another service, leave `RESEND_API_KEY` empty and fill in the `SMTP_` values.
 
 ## Backups
@@ -290,6 +297,12 @@ To use another service, leave `RESEND_API_KEY` empty and fill in the `SMTP_` val
 Atlas's free cluster makes no backups by itself. Until you pay for one that does, run `npm run backup` with the live `MONGODB_URI`, at a quiet time and at least weekly. The file holds personal data, so keep it somewhere private. Git ignores the `backups` folder. Images are in it only while they are stored in the database.
 
 To restore, name a new database in `MONGODB_URI`, such as `proffer_restored`, and run `npm run restore -- backups/<file>`. It refuses a database that already holds something. Everyone has to sign in again afterwards.
+
+## Uptime
+
+`.github/workflows/uptime.yml` opens `/api/health` every half hour. It does nothing until you add the site's address in GitHub: **Settings > Secrets and variables > Actions > Variables**, with the name `SITE_URL` and a value such as `https://your-site.com`.
+
+When the check fails, GitHub emails the person who last changed the schedule in that file. GitHub can start it late, and turns it off after 60 days without changes to a public repository. Once customers depend on the site, use a monitoring service on `/api/health` instead. It answers 200 when all is well and 503 when not.
 
 ## Tests
 
@@ -300,7 +313,7 @@ NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_PAID_PLANS=1 NEXT_PUBLIC_SITE_URL=http://lo
 TEST_MONGODB_URI="mongodb://127.0.0.1:27017/?replicaSet=rs0" npm test
 ```
 
-`npm run test:browser` uses the same build and database, and goes through the main journey in a real browser: create, edit, send, accept, and what a Viewer sees. It also fails if the Content Security Policy blocks something. Run `npx playwright install chromium` once first. Set `BROWSERS=chromium,firefox,webkit` to test all three, as GitHub does.
+`npm run test:browser` uses the same build and database, and goes through the main journey in a real browser: create, edit, send, accept, what a Viewer sees, and an account with over a thousand quotations. It also fails if the Content Security Policy blocks something. Run `npx playwright install chromium` once first. Set `BROWSERS=chromium,firefox,webkit` to test all three, as GitHub does.
 
 ## Branches and releases
 
@@ -343,6 +356,7 @@ Vercel's free plan does not allow commercial use, so staging is only for your ow
 4. **Secrets:** mark only these as secret: `MONGODB_URI`, `BETTER_AUTH_SECRET`, `RESEND_API_KEY`, `CRON_SECRET`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `SENTRY_AUTH_TOKEN`, `CLOUDINARY_API_SECRET` and `R2_SECRET_ACCESS_KEY`, and `SMTP_PASSWORD` if you use it. Leave out the ones you have not filled in. Netlify stops a build if a secret shows up in the site's files, so marking a public value, such as `NEXT_PUBLIC_API_URL`, breaks the build.
 5. **Previews:** give Deploy Previews a different `MONGODB_URI`, so they never touch real data, or turn them off.
 6. **Check:** deploy, then open `/api/health`. It should say `"ok":true`. If not, it names what is missing. After changing a value, deploy again.
+   Then run `npm run check-live -- https://your-site.com` on your computer. It looks at the live site as a visitor would, and lists what is not ready: settings, HTTPS, private data, sharing picture, support email, legal pages and the DMARC record.
 7. **Admin:** sign up with the address in `ADMIN_EMAIL` and confirm it.
 8. **Daily job:** under **Logs > Functions**, open `daily` and choose **Run now**. The log should say `Daily job: 200`.
 

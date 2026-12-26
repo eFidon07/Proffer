@@ -173,7 +173,7 @@ function connect() {
 export type Db = ReturnType<typeof connect>;
 
 /** Raise this when `prepare` changes, so it runs again on the next start. */
-const SCHEMA = 4;
+const SCHEMA = 5;
 
 /** Creates indexes and first records. Safe to run twice at once. */
 async function prepare(d: Db) {
@@ -181,6 +181,7 @@ async function prepare(d: Db) {
   await Promise.all([
     d.quotes.createIndex({ businessId: 1, createdAt: -1 }),
     d.quotes.createIndex({ businessId: 1, number: 1 }, { unique: true, partialFilterExpression: { number: { $gt: "" } } }),
+    d.quotes.createIndex({ businessId: 1, updatedAt: -1, _id: -1 }),
     d.quotes.createIndex({ sentAt: 1 }),
     d.quotes.createIndex({ status: 1, validUntil: 1 }),
     d.payments.createIndex({ status: 1, at: -1 }),

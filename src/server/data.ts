@@ -2,7 +2,7 @@ import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { ObjectId, type Collection } from "mongodb";
 import type { ZodType } from "zod";
-import type { Scope } from "@/lib/api/types";
+import type { Loaded, Scope } from "@/lib/api/types";
 import { describeChange } from "@/lib/audit";
 import { formatDate } from "@/lib/dates";
 import { isBasic } from "@/lib/features";
@@ -19,7 +19,7 @@ import { invite } from "./invitations";
 import { sendMailLater } from "./mail";
 import { plansOf } from "./plans";
 import { deleteFor } from "./privacy";
-import { removeQuote, saveQuote, toQuote } from "./quotes";
+import { quotesPart, removeQuote, saveQuote } from "./quotes";
 import * as schemas from "./schemas";
 import { requireAccess, requireAdmin, requireSession, type Session, type User } from "./session";
 
@@ -71,12 +71,12 @@ async function platformOf(d: Db) {
 }
 
 
-async function loadApp(s: Session): Promise<Partial<Database>> {
+async function loadApp(s: Session): Promise<Loaded> {
   const d = await getDb();
   const businessId = s.business._id;
   const plan = s.business.settings.plan;
   const [quotes, clients, catalogue, templates, team, notices, tickets, announcements, plans, platform] = await Promise.all([
-    d.quotes.find({ businessId }).sort({ createdAt: -1 }).toArray(),
+    quotesPart(businessId),
     d.clients.find({ businessId }, { projection: { businessId: 0 } }).toArray(),
     d.catalogue.find({ businessId }, { projection: { businessId: 0 } }).toArray(),
     d.templates.find({ $or: [{ businessId }, { businessId: null, published: true }] }).toArray(),
@@ -88,7 +88,7 @@ async function loadApp(s: Session): Promise<Partial<Database>> {
     platformOf(d),
   ]);
   return {
-    quotes: quotes.map(toQuote),
+    ...quotes,
     clients: clients.map((x) => withId(x)),
     // Items saved before prices had a currency were in the default one.
     catalogue: catalogue.map((x) => ({ ...withId(x), currency: x.currency ?? s.business.settings.currency })),

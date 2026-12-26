@@ -16,7 +16,7 @@ Each item is marked **[UI]** (screens), **[Backend]** (server code, in `src/serv
 
 - [x] **[Business]** Choose the hosting (Netlify), the database (MongoDB) and how sign-in works (built here, with Better Auth).
 - [ ] **[Business]** Create the MongoDB Atlas cluster, in AWS N. Virginia, close to where Netlify runs the site. The README has the steps.
-- [ ] **[Business]** Create a Resend account and add `RESEND_API_KEY`. Then buy a domain, verify it with Resend, and set `MAIL_FROM`. **Until then, emails reach only you.** Add a DMARC record too, so quotations do not land in spam.
+- [ ] **[Business]** Create a Resend account and add `RESEND_API_KEY`. Then buy a domain, verify it with Resend, and set `MAIL_FROM`. **Until then, emails reach only you.** Add a DMARC record too, so quotations do not land in spam. The README has the exact record.
 - [x] **[Backend]** Send email through Resend, with only its key.
 - [ ] **[Business]** Create a Cloudinary account and add its three values, so images do not fill the database. Later, add R2 the same way.
 - [ ] **[Backend]** Add every value in `.env.example` to Netlify **before the first deploy**, and mark only the real secrets as secret. Do not set `DEMO_BUILD` for the live site. Use a separate database for Deploy Previews, or turn them off.
@@ -94,10 +94,10 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 
 ### Legal and identity
 
-- [ ] **[Business]** Confirm the product name is free to use, then buy the domain. "Proffer" is a placeholder that has not been checked.
+- [ ] **[Business]** Confirm the product name is free to use, then buy the domain. "Proffer" is a placeholder. A quick web search found [another quoting and invoicing product with that name](https://www.producthunt.com/products/proffer), from 2020, so check the trademark registers or choose another name.
 - [ ] **[UI]** Update `src/lib/site.ts` with the real name and support email. The current email address does not work.
 - [x] **[UI + Backend]** Draft the Terms and the Privacy Policy, link them in the footer, at sign-up and on the client page, and record who agreed to which version.
-- [ ] **[Business]** Fill in the gaps: `legal` in `src/lib/site.ts`, and the [brackets] in `src/app/privacy/page.tsx`.
+- [ ] **[Business]** Fill in the gaps: company, registration, address, privacy contact and days you keep backups. They are all in `legal` in `src/lib/site.ts`. Check there that `dataCountries` is right for the accounts you create.
 - [ ] **[Business]** Have a lawyer check both pages, then set `legal.reviewed` to `true`. Until then they say that they are drafts.
 - [ ] **[Business]** Ask a lawyer about data protection duties and electronic signatures in each country you serve. In Nigeria, start with the Nigeria Data Protection Act.
 - [x] **[UI + Backend]** Let people download or delete their data in Settings, and let admins do it for requests by email.
@@ -105,7 +105,7 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 
 ### Safety net
 
-- [ ] **[Business]** Serve the site and API over HTTPS only.
+- [x] **[Backend]** Tell browsers to use HTTPS only. `npm run check-live` confirms it on the live site.
 - [x] **[Backend]** Add `npm run backup` and `npm run restore`, and test that the site runs on a restored copy.
 - [ ] **[Business]** Run a backup of the live database every week, and restore one to prove it works. Move to an Atlas cluster with automatic backups before customers depend on the site.
 - [x] **[UI + Backend]** Send errors to a tracking service, without personal data.
@@ -129,7 +129,8 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Write the audit log on the server.
 - [x] **[Backend]** Count template use, and calculate the numbers on the admin overview.
 - [x] **[UI]** Replace "Admin User" with the signed-in admin's name (`audit.ts` and `shell.tsx`).
-- [ ] **[UI + Backend]** Add paging and server-side search before any business reaches about 3,000 quotations. 2,000 load in 0.2 seconds on a fast connection and take 6.7 MB. Netlify stops at 20 MB.
+- [x] **[UI + Backend]** Load quotations in parts, so that a large business stays under Netlify's 20 MB limit. The app opens with the 500 changed most recently and fetches the rest behind it. Lists show 50 rows at a time. Tested with 1,100.
+- [ ] **[UI + Backend]** Later: search on the server instead of in the browser, if a business reaches tens of thousands of quotations.
 - [x] **[UI]** Check every claim on the landing page (`src/app/page.tsx`) against what works. Drawn signatures and automatic reminders are described as paid extras once you sell plans.
 - [ ] **[Business]** Decide how you will keep the "Priority support" promise of the Business plan. Its requests are marked urgent for you, but someone has to answer them first.
 
@@ -138,7 +139,8 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[Backend]** Test sign-in, privacy between businesses, signing, roles and admin work (`npm test`).
 - [x] **[UI]** Add browser tests for the main journey: create, edit, send, accept (`npm run test:browser`). GitHub runs them in Chromium, Firefox and WebKit, the engine inside Safari.
 - [ ] **[UI]** Test on real devices: Safari on iPhone and Chrome on Android. The browser tests do not replace a real phone.
-- [ ] **[UI]** Print and save a PDF from Safari and Firefox, using a long quotation.
+- [x] **[UI]** Save a long quotation as a PDF from Firefox. All five layouts were checked with 45 items.
+- [ ] **[UI]** Do the same from Safari, which needs a Mac or an iPhone.
 - [x] **[UI]** Use the whole editor by keyboard, and check 16 screens with an automatic accessibility scan.
 - [ ] **[UI]** Test with a real screen reader, such as VoiceOver on an iPhone.
 - [x] **[UI]** Try it on a slow phone connection. On a simulated slow phone, the pages checked showed their content in about 3 seconds.
@@ -152,14 +154,14 @@ You can launch with the Free plan only and do this later. Nothing is sold until 
 - [x] **[UI]** Add security headers, including a Content Security Policy.
 - [ ] **[UI]** After the first deploy, share the live address in WhatsApp and check that the picture shows.
 - [ ] **[Business]** Add analytics, with cookie consent where the law requires it.
-- [ ] **[Business]** Monitor uptime by watching `/api/health`, and decide who gets the alert.
+- [ ] **[Business]** Turn on the uptime check: add the variable `SITE_URL` in GitHub. The README says how. Decide who gets the alert.
 - [ ] **[Business]** Decide who answers support requests and reviews reported quotations, and how quickly.
 
 ---
 
 ## Part 3: Final check on the live site
 
-Use two new accounts and a real phone. Every line should pass.
+Run `npm run check-live -- https://your-site.com` first and fix what it lists. Then use two new accounts and a real phone. Every line should pass.
 
 - [ ] "Reset demo data" is **not** in the account menu. If it is, the site is running on demo data.
 - [ ] `/dashboard` and `/admin` send a signed-out visitor to sign in.

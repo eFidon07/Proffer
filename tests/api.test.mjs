@@ -1,7 +1,7 @@
 // Accounts, quotations, teams and admins. The README says how to run it.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { PNG, browser, random, uid, ok, is, mailTo, tokenIn, signUp, draft, save, total, newQuote, sentQuote, accept, respond, site, start, stop } from "./helpers.mjs";
+import { PNG, browser, random, uid, ok, is, mailTo, tokenIn, signUp, draft, save, total, newQuote, manyQuotes, sentQuote, accept, respond, site, start, stop } from "./helpers.mjs";
 
 before(() => start("proffer_test", 3399, { ADMIN_EMAIL: "First.Admin@a.example", PAYSTACK_SECRET_KEY: "", PAYSTACK_WEBHOOK_SECRET: "" }));
 after(stop);
@@ -228,6 +228,32 @@ test("expired quotations need a new date", async () => {
   const renewed = ok(await call("POST", `/quotes/${q.id}/send`, { to: "a@a.example", subject: "s", message: "m", validUntil }));
   assert.equal(renewed.revision, q.revision + 1);
   ok(await respond(browser(), q, accept(renewed)));
+});
+
+test("a business with many quotations gets them in parts, each one once", async () => {
+  const call = await signUp("many@a.example");
+  const q = await newQuote(call);
+  const copies = await manyQuotes(q, 1100);
+  // Two that changed at the same moment, on either side of where a part ends.
+  await site.db.collection("quotes").updateMany({ _id: { $in: copies.slice(495, 503).map((x) => x._id) } }, { $set: { updatedAt: copies[495].updatedAt } });
+  const first = ok(await call("GET", "/data?scope=app"));
+  assert.equal(first.quotes.length, 500);
+  assert.equal(first.quotes[0].id, q.id);
+  const ids = first.quotes.map((x) => x.id);
+  let { older } = first;
+  for (let parts = 0; older; parts++) {
+    assert.ok(parts < 5);
+    const part = ok(await call("GET", `/quotes?after=${encodeURIComponent(older)}`));
+    assert.ok(part.quotes.every((x) => !("businessId" in x)));
+    ids.push(...part.quotes.map((x) => x.id));
+    older = part.older;
+  }
+  assert.equal(ids.length, 1101);
+  assert.equal(new Set(ids).size, 1101);
+  const stranger = await signUp("stranger@a.example");
+  assert.deepEqual(ok(await stranger("GET", `/quotes?after=${encodeURIComponent(first.older)}`)), { quotes: [], older: null });
+  is(400, await call("GET", "/quotes?after=rubbish"));
+  is(401, await browser()("GET", "/quotes"));
 });
 
 test("a quotation cannot be sent before it is ready", async () => {

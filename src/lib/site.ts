@@ -13,6 +13,12 @@ export const site = {
     address: "",
     /** The company that sends your emails, such as Resend or Brevo. */
     emailProvider: "Resend",
+    /** Who answers privacy requests. */
+    privacyContact: "",
+    /** Where Netlify, MongoDB Atlas and the others keep data. The README sets both of those up in the United States. */
+    dataCountries: "the United States",
+    /** How many days you keep a backup before deleting it. 0 means not decided yet. */
+    backupDays: 0,
     /** Change this whenever the wording changes. It is stored with every new account. */
     updated: "2026-12-26",
     /** Set to true once a lawyer has checked both pages. Until then they say that they are drafts. */

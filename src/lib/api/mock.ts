@@ -73,6 +73,9 @@ export const mockApi: Api = {
     return Object.fromEntries(scopes[scope].map((k) => [k, db[k]])) as Partial<Database>;
   },
 
+  // The demo holds few enough to send them all at once.
+  olderQuotes: async () => ({ quotes: [], older: null }),
+
   async save(collection, item) {
     const db = read();
     const list = db[collection] as { id: string }[];

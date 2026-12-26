@@ -8,6 +8,14 @@ export const scopes: Record<Scope, (keyof Database)[]> = {
   admin: ["templates", "users", "payments", "reports", "tickets", "audit", "announcements", "plans", "platform", "metrics", "me"],
 };
 
+/** Quotations arrive newest first, in parts, so that a business with thousands of them can still open the app. */
+export interface QuotesPart {
+  quotes: Quote[];
+  /** Pass this to `olderQuotes` for the next part. Null when there are no more. */
+  older: string | null;
+}
+export type Loaded = Partial<Database> & Partial<Pick<QuotesPart, "older">>;
+
 export interface PublicQuote {
   quote: Quote;
   brand: Brand;
@@ -39,7 +47,8 @@ export type PaymentResult = PlanState & { status: "paid" | "pending" | "failed" 
 
 /** The only contract between the UI and a backend. */
 export interface Api {
-  load(scope: Scope): Promise<Partial<Database>>;
+  load(scope: Scope): Promise<Loaded>;
+  olderQuotes(after: string): Promise<QuotesPart>;
   /** Resolves to the stored version if the backend changed anything, such as the quotation number. */
   save<K extends CollectionName>(collection: K, item: Collections[K]): Promise<Collections[K] | void>;
   remove(collection: CollectionName, id: string): Promise<void>;

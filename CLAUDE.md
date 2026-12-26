@@ -19,6 +19,7 @@ Quotation builder: user app, client signing page and admin console. The UI and t
 - Server code lives in `src/server`; routes only call it. Wrap each one in `route()`, check input with a schema, and include `businessId` from the session in every query.
 - Change quotations only through `change()` in `src/server/quotes.ts`.
 - What stops a quotation being sent is decided only in `src/lib/send-check.ts`, for both screens and server.
+- Quotations arrive in parts. Show `<OlderQuotes />` where totals or lists use them all, and `<MissingQuote />` when one is not found.
 - Show buttons that change something only when `useCan()` allows it.
 - Never show a price in another currency without converting or clearing it (`src/lib/money.ts`).
 - When the browser needs a new outside address, add it to the policy in `next.config.ts`.

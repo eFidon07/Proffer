@@ -130,6 +130,13 @@ test("a backup can be restored into an empty database, and only there", async ()
   assert.equal((await other.listCollections().toArray()).length, 0);
 });
 
+test("the live check finds what is not ready, and nothing that is", async () => {
+  const { stdout } = await run(process.execPath, ["scripts/check-live.mjs", site.url], { env: { ...process.env, MAIL_FROM: "" } }).catch((e) => e);
+  for (const name of ["Not a demo", "Private data", "Security headers"]) assert.match(stdout, new RegExp(`\u2713 ${name}`));
+  assert.match(stdout, /\u2717 Support email .*\.example/);
+  assert.match(stdout, /\u2717 Legal pages .*\[registered company name\]/);
+});
+
 test("no secret, or the name of one, is in what browsers download", async () => {
   const names = [...(await readFile(".env.example", "utf8")).matchAll(/^([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]).filter((n) => !n.startsWith("NEXT_PUBLIC_"));
   assert.ok(names.includes("RESEND_API_KEY") && names.length > 15);

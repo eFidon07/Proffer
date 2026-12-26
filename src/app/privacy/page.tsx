@@ -53,7 +53,7 @@ export default function PrivacyPage() {
       <Part id="companies" title="Companies that help us">
         <p>They may use the data only to do this work for us.</p>
         <LegalTable head={["Company", "What it does", "What it handles"]} rows={companies} />
-        <p>Some of them store data outside Nigeria, in [countries of your hosting and database regions]. We send data there only in ways the Nigeria Data Protection Act allows, such as under contracts that protect it. We also share data when the law requires it.</p>
+        <p>Some of them store data outside Nigeria, in {legal.dataCountries}. We send data there only in ways the Nigeria Data Protection Act allows, such as under contracts that protect it. We also share data when the law requires it.</p>
       </Part>
       <Part title="Keeping it safe">
         <p>Connections are encrypted, passwords are scrambled so that nobody can read them, and only staff who need it can reach the data. Client links are long and random, but anyone who has one can open the quotation, so share them with care. If a breach is likely to put you at risk, we will tell you and the Nigeria Data Protection Commission as the law requires.</p>
@@ -64,13 +64,13 @@ export default function PrivacyPage() {
           <li><strong>Copy or delete:</strong> do it yourself under <Link href="/settings">Settings, Profile, Your data</Link>. If you own a business, deleting your account deletes its quotations and clients as well.</li>
           <li><strong>Anything else:</strong> write to <Contact /> from the address on your account. We answer within 30 days.</li>
         </ul>
-        <p>Pictures you replace are deleted about a week later. Deleted data can remain in backups until they are overwritten, within [number of days your backups are kept]. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission at <a href="https://ndpc.gov.ng">ndpc.gov.ng</a>.</p>
+        <p>Pictures you replace are deleted about a week later. Deleted data can remain in backups until they are overwritten, within {legal.backupDays}. If you are not happy with our answer, you can complain to the Nigeria Data Protection Commission at <a href="https://ndpc.gov.ng">ndpc.gov.ng</a>.</p>
       </Part>
       <Part title="Children">
         <p>{site.name} is for businesses. Accounts are for people aged 18 and over.</p>
       </Part>
       <Part title="Changes and contact">
-        <p>If we change this policy in a way that matters, we will email account holders first. The responsible company is {legal.company}, {legal.registration}, {legal.address}. Privacy contact: [name of the responsible person], <Contact />.</p>
+        <p>If we change this policy in a way that matters, we will email account holders first. The responsible company is {legal.company}, {legal.registration}, {legal.address}. Privacy contact: {legal.privacyContact}, <Contact />.</p>
       </Part>
     </LegalPage>
   );

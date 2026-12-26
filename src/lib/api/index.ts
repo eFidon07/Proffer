@@ -8,6 +8,7 @@ const demo = () => import("./mock").then((m) => m.mockApi);
 
 const demoApi: Api = {
   load: async (scope) => (await demo()).load(scope),
+  olderQuotes: async (after) => (await demo()).olderQuotes(after),
   save: async (collection, item) => (await demo()).save(collection, item),
   remove: async (collection, id) => (await demo()).remove(collection, id),
   saveRecord: async (name, value) => (await demo()).saveRecord(name, value),

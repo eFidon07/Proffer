@@ -8,6 +8,9 @@ export const legal = {
   company: site.legal.company || "[registered company name]",
   registration: site.legal.registration || "[registration number]",
   address: site.legal.address || "[business address]",
+  privacyContact: site.legal.privacyContact || "[name of the responsible person]",
+  dataCountries: site.legal.dataCountries || "[countries where your services keep data]",
+  backupDays: site.legal.backupDays ? `${site.legal.backupDays} days` : "[number of days your backups are kept]",
   emailProvider: site.legal.emailProvider || "[email provider]",
 };
 

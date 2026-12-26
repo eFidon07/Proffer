@@ -2,9 +2,9 @@
 
 import { create } from "zustand";
 import { toast } from "sonner";
-import { api, type Scope } from "@/lib/api";
+import { api, type Loaded, type Scope } from "@/lib/api";
 import { isLeaving } from "@/lib/leaving";
-import type { CollectionName, Collections, Database, RecordName, Records } from "@/lib/types";
+import type { CollectionName, Collections, Database, Quote, RecordName, Records } from "@/lib/types";
 
 type Data = Database;
 type Item = { id: string };
@@ -13,6 +13,9 @@ interface AppState {
   data: Data;
   status: Record<Scope, "idle" | "loading" | "ready" | "error">;
   error: string;
+  /** Whether quotations are still arriving after the first part. */
+  older: "done" | "loading" | "failed";
+  loadOlder: () => Promise<void>;
   load: (scope: Scope, opts?: { silent?: boolean }) => Promise<void>;
   /** Creates or replaces an item. The screen updates at once and rolls back if saving fails. */
   put: <K extends CollectionName>(collection: K, item: Collections[K]) => Promise<boolean>;
@@ -32,6 +35,17 @@ interface Queue {
 const queues = new Map<string, Queue>();
 let writes = 0;
 let refreshedAt = 0;
+/** Where the next part of older quotations starts. */
+let next: string | null = null;
+let run = 0;
+
+/** A refresh brings only the newest part. Older ones already on screen stay. Newer ones that are missing were deleted. */
+function withOlder(loaded: Loaded, shown: Quote[] = []) {
+  const { older, quotes } = loaded;
+  if (!older || !quotes) return quotes;
+  const have = new Set(quotes.map((q) => q.id));
+  return [...quotes, ...shown.filter((q) => !have.has(q.id) && `${q.updatedAt}~${q.id}` < older)];
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
@@ -87,6 +101,26 @@ export const useApp = create<AppState>()((set, get) => {
     data: {} as Data,
     status: { app: "idle", admin: "idle" },
     error: "",
+    older: "done",
+
+    async loadOlder() {
+      const mine = ++run;
+      set({ older: "loading" });
+      try {
+        while (next) {
+          const part = await api.olderQuotes(next);
+          if (mine !== run) return;
+          next = part.older;
+          set((s) => {
+            const have = new Set(s.data.quotes.map((q) => q.id));
+            return { data: { ...s.data, quotes: [...s.data.quotes, ...part.quotes.filter((q) => !have.has(q.id))] } };
+          });
+        }
+        set({ older: "done" });
+      } catch {
+        if (mine === run) set({ older: "failed" });
+      }
+    },
 
     async load(scope, { silent = false } = {}) {
       if (silent) {
@@ -99,7 +133,15 @@ export const useApp = create<AppState>()((set, get) => {
         const loaded = await api.load(scope);
         // Something was saved in the meantime, so this answer may already be out of date.
         if (silent && writes !== before) return;
-        set((s) => ({ data: { ...s.data, ...loaded }, status: { ...s.status, [scope]: "ready" } }));
+        const { older, ...data } = loaded;
+        const start = !silent && scope === "app";
+        if (data.quotes) data.quotes = withOlder(loaded, silent ? get().data.quotes : []);
+        set((s) => ({ data: { ...s.data, ...data }, status: { ...s.status, [scope]: "ready" }, ...(start && { older: older ? "loading" : "done" }) }));
+        if (start) {
+          next = older ?? null;
+          if (next) void get().loadOlder();
+          else run++;
+        }
       } catch (e) {
         if (!silent) set((s) => ({ status: { ...s.status, [scope]: "error" }, error: message(e) }));
       }
